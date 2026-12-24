@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- This rule makes the browser itself refuse any network request from this page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Impact Frames</title>
+<meta name="description" content="Turn any photo or short video into anime-style impact frames. Runs on your computer, nothing is uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23111418' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23fff' d='M16 1l2.6 9.4L28 5l-5.600 8.600L31 16l-8.800 2.600L27 28l-8.600-5.800L16 31l-2.400-9.200L4 27l5.800-8.600L1 16l9-2.400L5 4l8.600 6z'/%3E%3C/svg%3E">
+<style>
+:root{
+  color-scheme:light;
+  --paper:#fdfefe; --desk:#eef2f4; --rule:#cfe0ea; --line:#c3ced5;
+  --ink:#111418; --soft:#4c565e;
+  --blue:#1769c2; --blue-wash:#e4f0fb; --red:#d4261a;
+  --r:6px;
+  font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);-webkit-text-size-adjust:100%}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1420px;margin:0 auto;padding:0 28px}
+
+/* top of the page: animation paper, with its three registration holes */
+header{border-bottom:1px solid var(--rule);background:
+  linear-gradient(var(--rule),var(--rule)) 0 100%/100% 1px no-repeat,var(--paper)}
+.pegs{display:flex;justify-content:center;gap:92px;padding-top:9px}
+.pegs i{display:block;height:9px;width:38px;border-radius:5px;background:var(--desk);box-shadow:inset 0 1px 2px #8fa3b0}
+.pegs i:nth-child(2){width:11px;height:11px;border-radius:50%;margin-top:-1px}
+.top{display:flex;align-items:center;gap:20px 32px;padding-top:6px;padding-bottom:15px}
+h1{margin:0;line-height:0;flex:none}
+h1 svg{height:46px;width:auto;display:block;overflow:visible}
+.top p{margin:0;font-size:17px;max-width:54ch;line-height:1.4}
+.top .open{margin-left:auto}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);border-radius:var(--r);background:#fff;font-weight:600;line-height:1.2;text-align:center}
+.btn:hover{background:var(--blue-wash)}
+.btn:disabled{opacity:.45;cursor:default;background:#fff}
+.btn.main{background:var(--ink);color:#fff}
+.btn.main:hover{background:#2b333b}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.red:hover{background:#b51d12}
+.btn svg{width:18px;height:18px;flex:none;fill:currentColor}
+
+main.wrap{display:grid;grid-template-columns:minmax(0,1fr) 352px;gap:0 28px;padding-top:18px;padding-bottom:30px;align-items:start}
+.work{min-width:0}
+
+.stage{position:relative;background:var(--desk);display:flex;justify-content:center;border-radius:var(--r);overflow:hidden}
+#view{display:block;height:auto;cursor:crosshair;touch-action:manipulation}
+.aim{position:absolute;width:54px;height:54px;margin:-27px 0 0 -27px;pointer-events:none;opacity:0;transition:opacity .25s}
+.aim.on{opacity:1}
+.tag{position:absolute;left:12px;top:12px;background:#fff;color:var(--ink);border-radius:4px;padding:3px 10px;font-weight:600;font-size:15px;pointer-events:none}
+.busy{position:absolute;inset:auto 0 0 0;background:#fff;border-top:2px solid var(--ink);padding:10px 16px;display:flex;gap:14px;align-items:center;font-weight:600}
+.busy progress{flex:1;height:10px;accent-color:var(--red)}
+body.drag .stage::after{content:"Drop it here";position:absolute;inset:0;background:#ffffffe8;border:4px dashed var(--red);border-radius:var(--r);display:grid;place-items:center;font-size:32px;font-weight:800}
+
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0}
+.bar .btn{min-width:44px;padding:8px 13px}
+.time{font-variant-numeric:tabular-nums;min-width:98px;color:var(--soft)}
+.grow{flex:1}
+
+.track{position:relative;height:66px;border:1px solid var(--line);border-radius:var(--r);background:#fff;touch-action:none;cursor:pointer;margin-top:22px}
+.track canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:var(--r)}
+.head{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);pointer-events:none}
+.mark{position:absolute;top:-22px;bottom:-1px;width:28px;margin-left:-14px;padding:0;border:0;background:none;cursor:ew-resize;touch-action:none}
+.mark::before{content:"";position:absolute;left:13px;top:16px;bottom:0;width:2px;background:var(--red)}
+.mark::after{content:attr(data-n);position:absolute;left:2px;top:0;width:24px;height:22px;border-radius:4px;border:2px solid var(--red);background:#fff;color:var(--red);font-size:14px;line-height:18px;font-weight:700}
+.mark.sel::after{background:var(--red);color:#fff}
+.mark.sel::before{width:4px;left:12px}
+.mark.skip{opacity:.4}
+.legend{display:flex;flex-wrap:wrap;gap:4px 20px;margin:7px 0 0;font-size:15px;color:var(--soft)}
+.legend b{display:inline-block;width:14px;height:10px;margin-right:6px;border-radius:2px}
+
+/* the exposure sheet: one drawing after another, with a dot for each frame it is held */
+.sheet-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 20px;margin:20px 0 8px}
+h2{font-size:17px;line-height:1.3;margin:0;font-weight:700}
+.sheet-h span{font-size:15px;color:var(--soft)}
+.sheet{display:flex;gap:0;overflow-x:auto;border:1px solid var(--rule);border-radius:var(--r);background:#fff;scrollbar-width:thin}
+.cel{flex:1 0 122px;max-width:220px;border:0;border-right:1px solid var(--rule);background:none;padding:7px 7px 6px;text-align:left;font-size:15px;line-height:1.25}
+.cel canvas{display:block;width:100%;height:auto;margin-bottom:6px;border-radius:2px}
+.cel.on{background:var(--blue-wash);box-shadow:inset 0 -4px 0 var(--blue)}
+.cel:hover{background:var(--blue-wash)}
+.cel:focus-visible{outline-offset:-3px}
+.cel em{display:flex;gap:3px;margin-top:4px;height:8px}
+.cel em i{width:8px;height:8px;background:var(--ink);border-radius:50%}
+
+aside{display:grid;gap:18px}
+.styles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.sty{padding:0;border:2px solid var(--line);border-radius:var(--r);background:#fff;overflow:hidden;font-weight:600;font-size:15px;line-height:1.2}
+.sty canvas{display:block;width:100%;aspect-ratio:8/5;background:var(--desk)}
+.sty span{display:block;padding:5px 2px 6px}
+.sty:hover{border-color:var(--ink)}
+.sty[aria-pressed=true]{border-color:var(--red);box-shadow:0 0 0 1.5px var(--red)}
+.sty[aria-pressed=true] span{background:var(--red);color:#fff}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:var(--r);overflow:hidden;margin-top:8px}
+.seg button{flex:1;min-height:40px;border:0;background:#fff;font-size:15px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.row2{display:grid;grid-template-columns:92px 1fr;gap:6px 12px;align-items:center}
+.row2 label{font-weight:600}
+input[type=range]{width:100%;height:32px;accent-color:var(--ink);margin:0}
+.pals{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.pal{width:31px;height:31px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px var(--line);padding:0}
+.pal[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+.pick{width:31px;height:31px;padding:0;border:1.5px solid var(--line);border-radius:var(--r);background:#fff}
+.sw{display:flex;gap:11px;align-items:flex-start;cursor:pointer}
+.sw input{appearance:none;flex:none;margin:2px 0 0;width:44px;height:25px;border-radius:13px;background:#87939b;position:relative;cursor:pointer;transition:background .15s}
+.sw input::after{content:"";position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked{background:var(--blue)}
+.sw input:checked::after{left:22px}
+.sw small{display:block;font-size:15px;color:var(--soft);line-height:1.35}
+.bar .sw{align-items:center}.bar .sw input{margin:0}
+.save{display:grid;gap:8px;border-top:1px solid var(--rule);padding-top:16px}
+.save .two{display:grid;grid-template-columns:1fr 92px;gap:8px}
+select{min-height:44px;border:1.5px solid var(--ink);border-radius:var(--r);background:#fff;padding:0 8px;font-weight:600}
+.note{margin:0;font-size:15px;color:var(--soft)}
+.warn{margin:0 0 14px;padding:8px 14px;border-left:5px solid var(--red);background:#fdeeec;font-size:16px;border-radius:0 var(--r) var(--r) 0}
+#status{min-height:1.4em}
+footer{border-top:1px solid var(--rule);padding:18px 0 34px}
+footer p{margin:0;max-width:78ch;font-size:16px;color:var(--soft)}
+kbd{font:600 14px/1 inherit;border:1px solid var(--line);border-radius:4px;padding:1px 6px;background:#fff;color:var(--ink)}
+
+@media (max-width:1000px){
+  main.wrap{grid-template-columns:minmax(0,1fr)}
+  aside{margin-top:22px}
+  .styles{grid-template-columns:repeat(6,1fr)}
+}
+@media (max-width:640px){
+  .wrap{padding:0 16px}
+  .top{flex-wrap:wrap;padding-bottom:14px}
+  .top p{font-size:16px}
+  h1 svg{height:auto;width:min(100%,330px)}
+  .top .open{margin-left:0;width:100%}
+  main.wrap{padding-top:0;display:flex;flex-direction:column;align-items:stretch}
+  .work,aside{display:contents}
+  .stage{margin:0 -16px;border-radius:0;order:1}
+  .bar{order:2}.warn{order:3}.pick-style{order:4;margin-bottom:16px}.tline{order:5}.sheetbox{order:6}
+  .looks{order:7;margin-top:20px}.save{order:8;margin-top:20px}
+  .styles{grid-template-columns:repeat(3,1fr)}
+  .pegs{gap:64px}
+  .cel{flex-basis:128px}
+  .grow{display:none}
+  .pal,.pick{width:40px;height:40px}
+  .top{padding-top:12px}
+}
+.looks{display:grid;gap:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="pegs" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="wrap top">
+    <h1 id="logo" aria-label="Impact Frames"></h1>
+    <p>Turn a photo or short video into anime impact frames. Your files never leave this device.</p>
+    <button class="btn red open" id="open"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M9 14V6.500L5.800 9.700 4.400 8.300 10 2.700l5.600 5.600-1.400 1.400L11 6.500V14zM3 15h14v2H3z"/></svg>Open photo or video</button>
+    <input type="file" id="file" accept="image/*,video/*" hidden>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="work">
+    <div class="stage" id="stage">
+      <canvas id="view" width="1100" height="619" aria-label="Preview. Click to aim the impact."></canvas>
+      <svg class="aim" id="aim" viewBox="0 0 54 54" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="6"><circle cx="27" cy="27" r="15"/><path d="M27 1v16M27 37v16M1 27h16M37 27h16"/></g><g fill="none" stroke="#d4261a" stroke-width="2.500"><circle cx="27" cy="27" r="15"/><path d="M27 2v15M27 37v15M2 27h15M37 27h15"/></g></svg>
+      <div class="tag" id="tag" hidden></div>
+      <div class="busy" id="busy" hidden role="status"><span id="busyT"></span><progress id="busyP" max="1" value="0"></progress><button class="btn" id="cancel">Cancel</button></div>
+    </div>
+
+    <div class="bar">
+      <button class="btn main" id="play" aria-label="Pause"></button>
+      <span class="time" id="time"></span>
+      <label class="sw"><input type="checkbox" id="slow" checked><span>Slow preview</span></label>
+      <button class="btn" id="sound" hidden></button>
+      <span class="grow"></span>
+      <span class="note">Click the picture to aim</span>
+    </div>
+
+    <p class="warn"><strong>Flashing images.</strong> Full speed and saved clips flash fast and can trigger seizures in some people. Keep Slow preview on, or use Gentle.</p>
+
+    <div class="tline">
+      <div class="track" id="track"><canvas id="wave"></canvas><div id="marks"></div><div class="head" id="head"></div></div>
+      <div class="bar">
+        <div class="legend" id="legend"></div>
+        <span class="grow"></span>
+        <button class="btn" id="add">Add hit here</button>
+        <button class="btn" id="del">Delete hit</button>
+      </div>
+    </div>
+
+    <div class="sheetbox">
+      <div class="sheet-h"><h2 id="sheetT">Hit 1, drawing by drawing</h2><span>One dot is one frame at 24 fps. Click a drawing to hold it.</span></div>
+      <div class="sheet" id="sheet"></div>
+      <p class="note" id="flash" style="margin-top:10px"></p>
+    </div>
+  </div>
+
+  <aside>
+    <section class="pick-style" aria-label="Style">
+      <h2>Style</h2>
+      <div class="styles" id="styles"></div>
+      <div class="seg" id="scope" hidden><button data-v="all" aria-pressed="true">Every hit</button><button data-v="one" aria-pressed="false">Selected hit only</button></div>
+      <button class="btn main" id="reroll" style="width:100%;margin-top:10px"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a7 7 0 0 1 5.700 2.900V3H18v7h-7V7.700h3.200A4.700 4.700 0 1 0 14.700 11h2.400A7 7 0 1 1 10 3z"/></svg>Reroll</button>
+    </section>
+    <section class="looks" aria-label="Look">
+      <div class="row2">
+        <label for="strength">Intensity</label><input type="range" id="strength" min="0" max="100" value="70">
+        <label for="lines">Lines</label><input type="range" id="lines" min="0" max="100" value="60">
+        <label id="palL">Colours</label>
+        <div class="pals" role="group" aria-labelledby="palL"><span id="pals" class="pals"></span><input class="pick" type="color" id="colA" aria-label="First colour"><input class="pick" type="color" id="colB" aria-label="Second colour"></div>
+      </div>
+      <label class="sw"><input type="checkbox" id="gentle"><span><strong>Gentle</strong><small>No white flash or inverted frames, softer contrast, longer holds.</small></span></label>
+    </section>
+    <section class="save" aria-label="Save">
+      <button class="btn" id="png">Save this frame (PNG)</button>
+      <div class="two"><button class="btn red" id="clip">Save clip</button><select id="fmt" aria-label="Clip format"></select></div>
+      <button class="btn" id="zip">Save all drawings (ZIP of PNGs)</button>
+      <p class="note" id="status" role="status"></p>
+    </section>
+  </aside>
+</main>
+<footer><div class="wrap"><p>This page makes no network requests, and its own security rule tells the browser to block any. It works with the internet off. Keys: <kbd>Space</kbd> play, <kbd>R</kbd> reroll, <kbd>←</kbd> <kbd>→</kbd> step through drawings, <kbd>Delete</kbd> remove the selected hit. Free and open source, MIT licence.</p></div></footer>
+
+<script>
+'use strict';
+/* =====================================================================
+   1. ENGINE: picture in, impact frame out. No page code in here.
+   Everything is seeded, so the same seed always gives the same drawing.
+   ===================================================================== */
+const Engine = (() => {
+  const FPS = 24, TAU = Math.PI * 2, NA = 2048;
+  const INK = [12, 12, 16], PAPER = [255, 255, 255];
+  const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+  const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const ctxOf = c => c.getContext('2d', { willReadFrequently: true });
+  const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+  const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+
+  function RNG(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function boxBlur(src, w, h, r) {
+    if (r < 1) return src;
+    const tmp = new Float32Array(src.length), out = new Float32Array(src.length), k = 1 / (2 * r + 1);
+    for (let y = 0; y < h; y++) {
+      const o = y * w; let s = src[o] * r;
+      for (let x = 0; x < r; x++) s += src[o + Math.min(x, w - 1)];
+      for (let x = 0; x < w; x++) {
+        s += src[o + Math.min(x + r, w - 1)]; tmp[o + x] = s * k; s -= src[o + Math.max(x - r, 0)];
+      }
+    }
+    const col = new Float32Array(w);
+    for (let x = 0; x < w; x++) col[x] = tmp[x] * r;
+    for (let y = 0; y < r; y++) { const o = Math.min(y, h - 1) * w; for (let x = 0; x < w; x++) col[x] += tmp[o + x]; }
+    for (let y = 0; y < h; y++) {
+      const a = Math.min(y + r, h - 1) * w, b = Math.max(y - r, 0) * w, o = y * w;
+      for (let x = 0; x < w; x++) { col[x] += tmp[a + x]; out[o + x] = col[x] * k; col[x] -= tmp[b + x]; }
+    }
+    return out;
+  }
+
+  /* The four things every style needs: tone, fine lines, fine highlights, and where to split dark from light. */
+  function analyse(canvas, s) {
+    const w = canvas.width, h = canvas.height, d = ctxOf(canvas).getImageData(0, 0, w, h).data, n = w * h;
+    const lum = new Float32Array(n), hist = new Uint32Array(256);
+    for (let i = 0, p = 0; i < n; i++, p += 4) {
+      const l = d[p] * .299 + d[p + 1] * .587 + d[p + 2] * .114; lum[i] = l; hist[l | 0]++;
+    }
+    const pct = q => { let c = 0; for (let i = 0; i < 256; i++) { c += hist[i]; if (c >= q * n) return i; } return 255; };
+    const lo = pct(.015), hi = Math.max(lo + 12, pct(.985)), g = 1 / (hi - lo);
+    let sum = 0, wB = 0, sB = 0, best = -1, thr = 128;
+    for (let i = 0; i < 256; i++) sum += i * hist[i];
+    for (let i = 0; i < 256; i++) {                       // Otsu split
+      wB += hist[i]; if (!wB) continue; const wF = n - wB; if (!wF) break;
+      sB += i * hist[i]; const m = sB / wB - (sum - sB) / wF, v = wB * wF * m * m;
+      if (v > best) { best = v; thr = i; }
+    }
+    thr = clamp(thr, pct(.2), pct(.68)) + 1;
+    for (let i = 0; i < n; i++) lum[i] = clamp((lum[i] - lo) * g);
+    const r1 = Math.max(1, Math.round(1.1 * s)), r2 = Math.max(2, Math.round(3.6 * s));
+    const a = boxBlur(lum, w, h, r1), b = boxBlur(boxBlur(lum, w, h, r2), w, h, r2);
+    return { w, h, tone: a, wide: b, thr: clamp((thr - lo) * g, .12, .82) };
+  }
+
+  const polarCache = [];
+  function polar(w, h, fx, fy) {
+    const hit = polarCache.find(p => p.w === w && p.h === h && p.fx === fx && p.fy === fy);
+    if (hit) return hit;
+    const ang = new Uint16Array(w * h), rad = new Float32Array(w * h), k = 1 / Math.hypot(w, h);
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const dx = x - fx, dy = y - fy;
+      ang[i] = ((Math.atan2(dy, dx) / TAU + 1) * NA) % NA; rad[i] = Math.hypot(dx, dy) * k;
+    }
+    const p = { w, h, fx, fy, ang, rad }; polarCache.unshift(p); polarCache.length = Math.min(polarCache.length, 3);
+    return p;
+  }
+
+  /* 45 degree dot screen, looked up instead of worked out per pixel. */
+  function screen(w, h, cell) {
+    const c = Math.PI * 2 / (cell * 1.414), p = new Float32Array(w + h), q = new Float32Array(w + h);
+    for (let i = 0; i < w + h; i++) { p[i] = Math.cos(i * c) * .25 + .25; q[i] = Math.cos((i - h) * c) * .25 + .25; }
+    return (x, y) => p[x + y] + q[x - y + h];
+  }
+
+  /* ----- drawn shapes ----- */
+  function rays(ctx, o, { n, inner, color, fat = 1, long = 0, squash = .62 }) {
+    const { w, h, fx, fy, rng } = o, R = Math.hypot(w, h) * 1.05, D = Math.hypot(w, h);
+    ctx.fillStyle = color; ctx.beginPath();
+    let a = rng() * TAU;
+    for (let i = 0; i < n; i++) {
+      a += (rng() < .16 ? 3.4 * rng() + 1 : .25 + rng() * .8) * TAU / n * 1.05;   // bunches and gaps, like a ruling pen
+      const wide = (.0012 + Math.pow(rng(), 3.2) * .017) * fat, ca = Math.cos(a), sa = Math.sin(a);
+      const r0 = D * inner * (.82 + Math.pow(rng(), 2) * .95) * Math.hypot(ca, sa * squash + 0);
+      const r1 = long ? r0 + D * long * (.3 + rng()) : R, e = long ? .25 : 1;
+      const x0 = fx + ca * r0, y0 = fy + sa * r0, m = r0 + (r1 - r0) * (long ? .55 : 1), half = wide * m;
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(fx + ca * m - sa * half, fy + sa * m + ca * half);
+      if (long) ctx.lineTo(fx + ca * r1, fy + sa * r1);
+      ctx.lineTo(fx + ca * m + sa * half * e, fy + sa * m - ca * half * e); ctx.closePath();
+    }
+    ctx.fill();
+  }
+  function star(ctx, o, r, color, spikes = 13, min = .3) {
+    const { fx, fy, rng } = o; ctx.fillStyle = color; ctx.beginPath();
+    const turn = rng() * TAU;
+    for (let i = 0; i < spikes; i++) {
+      const a = turn + (i + (rng() - .5) * .55) / spikes * TAU, b = turn + (i + .5) / spikes * TAU;
+      const R = r * (rng() < .3 ? 1.35 + rng() * .9 : .55 + rng() * .5), q = r * min * (.75 + rng() * .5);
+      ctx.lineTo(fx + Math.cos(a) * R, fy + Math.sin(a) * R); ctx.lineTo(fx + Math.cos(b) * q, fy + Math.sin(b) * q);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+  function splatter(ctx, o, color, amount) {
+    const { w, h, fx, fy, rng, s } = o, D = Math.hypot(w, h); ctx.fillStyle = color; ctx.beginPath();
+    for (let i = 0; i < amount; i++) {
+      const a = rng() * TAU, r = D * (.1 + rng() * .52), ca = Math.cos(a), sa = Math.sin(a), q = (.7 + Math.pow(rng(), 4) * 7) * s;
+      const x = fx + ca * r, y = fy + sa * r, tail = q * (3 + rng() * 11);
+      ctx.moveTo(x - ca * tail, y - sa * tail); ctx.lineTo(x - sa * q, y + ca * q); ctx.arc(x, y, q, a + Math.PI / 2, a - Math.PI / 2, true); ctx.closePath();
+      if (q > 2.5 * s) for (let j = 0; j < 3; j++) { const z = r + q * (2 + rng() * 7), u = q * (.15 + rng() * .3); ctx.moveTo(fx + ca * z + u, fy + sa * z); ctx.arc(fx + ca * z, fy + sa * z, u, 0, TAU); }
+    }
+    ctx.fill();
+  }
+  /* How far each direction gets dragged outward: mostly a little, sometimes a long spike. */
+  function smear(rng, amount) {
+    const t = new Float32Array(NA); let i = 0;
+    while (i < NA) {
+      const len = 2 + (rng() * rng() * 26 | 0), v = rng() < .22 ? .12 + rng() * .3 : rng() * .05;
+      for (let k = 0; k < len && i < NA; k++, i++) t[i] = v * (1 - Math.abs(k / len * 2 - 1)) * amount;
+    }
+    return t;
+  }
+
+  /* A slightly different dark/light split per direction, so a smooth sky breaks into torn streaks instead of a soft blur. */
+  function torn(rng, amount) { const t = smear(rng, 1); return t.map((v, i) => (v - .03) * amount + (i % 5 - 2) * amount * .012); }
+
+  /* ----- styles: each paints `o.src` into `ctx` ----- */
+  const paint = {
+    negative(ctx, o) {
+      const { w, h, fx, fy, rng, k, dens, flip } = o, A = analyse(o.src, o.s), P = polar(w, h, fx, fy);
+      const sm = smear(rng, .15 + k * .72), rag = torn(rng, .3), img = ctx.createImageData(w, h), px = new Uint32Array(img.data.buffer);
+      const { tone, wide, thr } = A;
+      const g = v => { const q = [0, 1, 2].map(j => Math.round(INK[j] + (PAPER[j] - INK[j]) * v)); return (255 << 24 | q[2] << 16 | q[1] << 8 | q[0]) >>> 0; };
+      const lut = new Uint32Array(256).map((_, i) => g(i / 255));
+      for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+        const f = 1 - sm[P.ang[i]] * sstep(.04, .3, P.rad[i]);
+        const j = ((fy + (y - fy) * f) | 0) * w + ((fx + (x - fx) * f) | 0), v = tone[j], e = v - wide[j];
+        const cut = thr + rag[P.ang[i]]; let ink = 1 - sstep(cut - .004, cut + .004, v);
+        ink = ink > .5 ? ink * (1 - sstep(.035, .085, e)) : Math.max(ink, sstep(.035, .085, -e));
+        px[i] = lut[((flip ? 1 - ink : ink) * 255) | 0];
+      }
+      ctx.putImageData(img, 0, 0);
+      ctx.globalCompositeOperation = 'difference';           // cuts white into black and black into white
+      star(ctx, o, Math.hypot(w, h) * (.035 + k * .06), '#fff', 9 + (rng() * 7 | 0));
+      if (dens > .02) rays(ctx, o, { n: 14 + dens * 120, inner: .27 - k * .06, color: '#fff', fat: .55 + k * .5 });
+      ctx.globalCompositeOperation = 'source-over';
+    },
+
+    ink(ctx, o) {
+      const { w, h, k, dens, rng, s, flip } = o, A = analyse(o.src, o.s), { tone, wide, thr } = A;
+      const img = ctx.createImageData(w, h), d = img.data, dot = screen(w, h, Math.max(3.2, 7.2 * s));
+      const black = thr * (.5 + k * .25), t1 = thr * 1.02, t2 = thr + (1 - thr) * .36, n = w * h, steep = .045 / Math.max(.6, s);
+      for (let y = 0, i = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, i++, p += 4) {
+        const v = tone[i], b = wide[i], e = b - v;
+        let ink = 1 - sstep(black - .02, black + .02, v);
+        if (ink > .5) ink *= 1 - sstep(.03, .075, -e); else ink = Math.max(ink, sstep(.016, .05, e));
+        let tn = b < t1 && v < t1 * 1.2 ? .5 : b < t2 && v < t2 * 1.12 ? .24 : 0;           // flat screentone in two strengths
+        if (tn && Math.abs(wide[i + 1 < n ? i + 1 : i] - wide[i ? i - 1 : 0]) + Math.abs(wide[i + w < n ? i + w : i] - wide[i >= w ? i - w : i]) > steep) tn = 0;   // none on the slope of an edge
+        if (tn && ink < 1) {
+          const m = dot(x, y);
+          ink = Math.max(ink, sstep(-.09, .09, tn - m));
+        }
+        const q = 1 - ink; d[p] = INK[0] + (255 - INK[0]) * q; d[p + 1] = INK[1] + (255 - INK[1]) * q; d[p + 2] = INK[2] + (255 - INK[2]) * q; d[p + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      if (dens > .02) {
+        rays(ctx, o, { n: 30 + dens * 170, inner: .33 - k * .05, color: '#fff', fat: .8 });
+        rays(ctx, o, { n: 40 + dens * 300, inner: flip ? .27 : .32, color: css(INK), fat: .5 + k * .5 });
+      }
+      splatter(ctx, o, flip ? '#fff' : css(INK), 14 + k * 46);
+    },
+
+    speed(ctx, o) {
+      const { w, h, fx, fy, k, dens, src, flip } = o, D = Math.hypot(w, h);
+      ctx.drawImage(src, 0, 0);
+      for (let i = 1; i < 12; i++) {                          // zoom blur
+        const z = 1 + i * (.012 + k * .026); ctx.globalAlpha = 1 / (i + 1);
+        ctx.drawImage(src, fx - fx * z, fy - fy * z, w * z, h * z);
+      }
+      ctx.globalAlpha = 1;
+      const cut = mk(w, h), c = cut.getContext('2d'); c.drawImage(src, 0, 0);
+      c.globalCompositeOperation = 'destination-in';
+      let g = c.createRadialGradient(fx, fy, D * .1, fx, fy, D * .27); g.addColorStop(0, '#000'); g.addColorStop(1, '#0000'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      ctx.drawImage(cut, 0, 0);
+      c.globalCompositeOperation = 'copy'; c.drawImage(ctx.canvas, 0, 0);
+      ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .75; ctx.drawImage(cut, 0, 0); ctx.globalAlpha = 1;
+      g = ctx.createRadialGradient(fx, fy, D * .15, fx, fy, D * .46); g.addColorStop(0, '#fff'); g.addColorStop(1, css(o.a));
+      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .6 + k * .4; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      if (dens > .02) {
+        rays(ctx, o, { n: 24 + dens * 150, inner: .3 - k * .05, color: css(INK), fat: .9 + k * .6 });
+        rays(ctx, o, { n: 50 + dens * 330, inner: (flip ? .19 : .24) - k * .04, color: '#fff', fat: .55 + k * .55 });
+        rays(ctx, o, { n: 10 + dens * 50, inner: .22, color: css(o.b), fat: .6, long: .16 });
+      }
+    },
+
+    burst(ctx, o) {
+      const { w, h, fx, fy, k, dens, rng, s, flip } = o, A = analyse(o.src, o.s), P = polar(w, h, fx, fy), { tone, wide, thr } = A;
+      const [a, b] = flip ? [o.b, o.a] : [o.a, o.b], img = ctx.createImageData(w, h), d = img.data;
+      const off = (6 + k * 22) * s, th = rng() * TAU, ax = Math.round(Math.cos(th) * off), ay = Math.round(Math.sin(th) * off * .6);
+      const dot = screen(w, h, Math.max(4, 11 * s)), n = 12 + Math.round(dens * 26), ph = rng() * NA;
+      const rag = torn(rng, .3), wed = new Float32Array(NA); for (let i = 0; i < NA; i++) wed[i] = sstep(-.05, .05, Math.sin((i + ph) / NA * TAU * n) + Math.sin((i + ph * 3) / NA * TAU * 5) * .3);
+      const kT = thr * .72, aT = thr * 1.04, bT = thr + (1 - thr) * .42, mul = [0, 1, 2].map(j => a[j] * b[j] / 255);
+      const X = v => v < 0 ? 0 : v >= w ? w - 1 : v, Y = v => v < 0 ? 0 : v >= h ? h - 1 : v;
+      for (let y = 0, i = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, i++, p += 4) {
+        const v = tone[i], va = tone[Y(y - ay) * w + X(x - ax)], vb = wide[Y(y + ay) * w + X(x + ax)];
+        let K = 1 - sstep(kT - .02, kT + .02, v); K = K > .5 ? K * (1 - sstep(.04, .09, v - wide[i])) : Math.max(K, sstep(.03, .07, wide[i] - v));
+        const cut = aT + rag[P.ang[i]], pa = 1 - sstep(cut - .005, cut + .005, va);
+        const m = dot(x, y), tn = vb < cut ? 1 : vb < bT ? .62 : .12 + .5 * sstep(.2, .6, P.rad[i]);
+        const pb = Math.max(sstep(-.08, .08, tn - m), wed[P.ang[i]] * sstep(.03, .09, P.rad[i]));
+        for (let j = 0; j < 3; j++) {
+          let q = 255 + (b[j] - 255) * pb; const over = a[j] + (mul[j] - a[j]) * pb * .35; q += (over - q) * pa;
+          d[p + j] = q + (INK[j] - q) * K;
+        }
+        d[p + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      const D = Math.hypot(w, h), r = D * (.05 + k * .05);
+      const seed = rng() * 1e9, at = (q, col, m) => star(ctx, { ...o, rng: RNG(seed) }, q, col, 15, m);
+      at(r * 1.35, css(INK), .5); at(r * 1.12, css(a), .46); at(r * .8, '#fff', .42);
+      if (dens > .02) rays(ctx, o, { n: 16 + dens * 90, inner: .36, color: '#fff', fat: .7 });
+    },
+
+    slash(ctx, o) {
+      const { w, h, fx, fy, k, rng, s, flip } = o, D = Math.hypot(w, h);
+      const th = (flip ? -1 : 1) * (.42 + rng() * .35) + (h > w ? .5 * (flip ? -1 : 1) : 0), ca = Math.cos(th), sa = Math.sin(th), mv = (16 + k * 58) * s;
+      const one = mk(w, h), two = mk(w, h);
+      paint.negative(ctxOf(one), { ...o, dens: o.dens * .25, flip: false });
+      paint[flip ? 'ink' : 'burst'](ctxOf(two), { ...o, dens: o.dens * .5, flip: false });
+      const half = (img, side) => {
+        ctx.save(); ctx.beginPath(); const nx = -sa * side * D * 2, ny = ca * side * D * 2;
+        ctx.moveTo(fx - ca * D * 2, fy - sa * D * 2); ctx.lineTo(fx + ca * D * 2, fy + sa * D * 2);
+        ctx.lineTo(fx + ca * D * 2 + nx, fy + sa * D * 2 + ny); ctx.lineTo(fx - ca * D * 2 + nx, fy - sa * D * 2 + ny); ctx.closePath(); ctx.clip();
+        const z = 1 + 2.4 * mv / Math.min(w, h);
+        ctx.translate(fx + ca * mv * side, fy + sa * mv * side); ctx.scale(z, z); ctx.drawImage(img, -fx, -fy); ctx.restore();
+      };
+      half(one, 1); half(two, -1);
+      const blade = (t, col, off = 0, len = 1.3) => {
+        const ox = -sa * off, oy = ca * off; ctx.fillStyle = col; ctx.beginPath();
+        ctx.moveTo(fx + ox - ca * D * len, fy + oy - sa * D * len); ctx.lineTo(fx + ox - sa * t, fy + oy + ca * t);
+        ctx.lineTo(fx + ox + ca * D * len, fy + oy + sa * D * len); ctx.lineTo(fx + ox + sa * t, fy + oy - ca * t); ctx.fill();
+      };
+      const T = D * (.006 + k * .011); blade(T * 2, css(INK)); blade(T * 1.45, css(o.a)); blade(T * .8, '#fff');
+      for (let i = 0; i < 6 + o.dens * 22; i++) {
+        const q = (rng() - .5) * D * .34, l = .05 + rng() * .28, c = (rng() - .5) * D * .8; ctx.save(); ctx.translate(ca * c, sa * c);
+        blade((.6 + rng() * 3) * s, rng() < .6 ? '#fff' : rng() < .5 ? css(o.a) : css(INK), q, l); ctx.restore();
+      }
+    },
+
+    flash(ctx, o) {
+      const { w, h, k, dens } = o, A = analyse(o.src, o.s), { tone, wide } = A, img = ctx.createImageData(w, h), d = img.data;
+      const P = polar(w, h, o.fx, o.fy);
+      for (let i = 0, p = 0; i < w * h; i++, p += 4) {
+        const l = sstep(.02, .08, wide[i] - tone[i]) * sstep(.05, .3, P.rad[i]) * .85, q = 1 - l;
+        for (let j = 0; j < 3; j++) d[p + j] = o.a[j] + (255 - o.a[j]) * q; d[p + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      if (dens > .02) rays(ctx, o, { n: 10 + dens * 60, inner: .34, color: css(o.a), fat: .3 + k * .25 });
+    }
+  };
+
+  /* Draw one impact frame. src: any canvas/image. Returns a canvas of w x h. */
+  function render(src, step, opt, w, h) {
+    const rng = RNG(step.seed), k = opt.strength, s = opt.s || Math.max(w, h) / 1000;
+    const base = mk(w, h), c = ctxOf(base), z = step.style === 'flash' ? 1.02 : 1.05 + rng() * .13 * (.3 + k), rot = (rng() - .5) * .05 * k;
+    const fx = clamp(opt.focus.x, .02, .98) * w, fy = clamp(opt.focus.y, .02, .98) * h;
+    const fit = z * (1 + Math.abs(rot) * Math.max(w / h, h / w));
+    c.translate(fx, fy); c.rotate(rot); c.scale(fit, fit); c.drawImage(src, -fx, -fy, w, h); c.setTransform(1, 0, 0, 1, 0, 0);
+    const out = mk(w, h), ctx = ctxOf(out);
+    paint[step.style](ctx, { src: base, w, h, fx, fy, rng, s, k, dens: opt.lines, flip: !!step.flip, a: hex(opt.a), b: hex(opt.b) });
+    if (opt.gentle) { ctx.globalAlpha = .5; ctx.drawImage(base, 0, 0); ctx.globalAlpha = 1; }
+    return out;
+  }
+
+  /* After the drawings: the real picture comes back with a dying camera shake. p goes 0 to 1. */
+  function settle(ctx, w, h, drawSrc, p, seed, opt) {
+    const q = Math.pow(1 - p, 2) * (opt.gentle ? .3 : 1) * (.25 + opt.strength), D = Math.hypot(w, h), f = Math.floor(p * 9), rng = RNG(seed + f * 7919);
+    const amp = D * .022 * q, th = rng() * TAU, fx = opt.focus.x * w, fy = opt.focus.y * h, z = 1 + 2.3 * amp / Math.min(w, h) + .07 * q;
+    ctx.save(); ctx.translate(fx + Math.cos(th) * amp, fy + Math.sin(th) * amp); ctx.scale(z, z); ctx.translate(-fx, -fy); drawSrc(ctx, w, h); ctx.restore();
+    if (opt.lines > .02 && p < .75) {
+      ctx.globalAlpha = (1 - p / .75) * (opt.gentle ? .4 : .9);
+      rays(ctx, { w, h, fx, fy, rng }, { n: 20 + opt.lines * 130, inner: .33 + p * .25, color: '#fff', fat: .5 }); ctx.globalAlpha = 1;
+    }
+  }
+
+  /* Which drawings, in which order, for how many frames. Neighbours never share a style and direction. */
+  function sequence(style, seed, gentle) {
+    const rng = RNG(seed), out = [], sd = () => (rng() * 4294967295) >>> 0;
+    const add = (st, hold, flip) => out.push({ style: st, hold, flip: !!flip, seed: sd() });
+    const any = (a, b) => a + (rng() * (b - a + 1) | 0);
+    if (gentle) {
+      const pool = style === 'full' ? ['ink', 'burst', 'speed'] : style === 'negative' ? ['ink', 'speed'] : [style, style];
+      if (style === 'full' && rng() < .5) pool.reverse();
+      pool.forEach((st, i) => add(st === 'slash' ? 'burst' : st, any(3, 4), i % 2));
+    } else if (style === 'full') {
+      const start = rng() < .5; if (rng() < .75) add('flash', 1); add('negative', any(1, 2), start);
+      const pool = ['ink', 'burst', 'slash', 'speed']; for (let i = 3; i > 0; i--) { const j = rng() * (i + 1) | 0;[pool[i], pool[j]] = [pool[j], pool[i]]; }
+      const cut = 1 + (rng() * 2 | 0); pool.slice(0, rng() < .65 ? 3 : 4).forEach((st, i) => { if (i === cut) add('negative', 1, !start); add(st, st === 'burst' ? any(2, 4) : any(1, 3), rng() < .5); });
+    } else {
+      const f = rng() < .5; add(style, 2, f); add(style, 1, !f); add(style, any(2, 3), f); if (rng() < .6) add(style, any(1, 2), !f);
+    }
+    let at = 0; for (const s of out) { s.at = at; at += s.hold; }
+    out.push({ style: 'settle', hold: gentle ? 10 : 9, at, seed: sd(), flip: false });
+    out.frames = at + out[out.length - 1].hold;
+    return out;
+  }
+
+  /* ----- finding hits ----- */
+  const median = a => { if (!a.length) return 0; const b = Float32Array.from(a).sort(); return b[b.length >> 1]; };
+  /* Loudness envelope, one value per 10 ms. */
+  function envelope(ch, rate) {
+    const n = Math.max(1, Math.round(rate / 100)), out = new Float32Array(Math.ceil(ch.length / n));
+    for (let i = 0; i < out.length; i++) { let s = 0, c = 0; for (let j = i * n; j < Math.min(ch.length, (i + 1) * n); j++, c++) s += ch[j] * ch[j]; out[i] = Math.sqrt(s / Math.max(1, c)); }
+    return out;
+  }
+  function peaks(v, dt, gap, floor) {
+    const med = median(v), dev = median(Array.from(v, x => Math.abs(x - med))), top = v.reduce((a, b) => Math.max(a, b), 0);
+    if (top <= floor) return [];
+    const thr = Math.max(floor, med + 5 * dev, top * .28), out = [];
+    for (let i = 0; i < v.length; i++) if (v[i] >= thr && v[i] >= (v[i - 1] || 0) && v[i] > (v[i + 1] || 0)) out.push({ t: i * dt, s: v[i] / top });
+    out.sort((a, b) => b.s - a.s); const keep = [];
+    for (const p of out) if (keep.every(q => Math.abs(q.t - p.t) >= gap)) keep.push(p);
+    return keep;
+  }
+  /* motion: [{t, d, x, y}] amount of change per sample; env: loudness per 10 ms or null. */
+  function findHits(motion, env, duration) {
+    const md = motion.map(m => m.d), jump = md.map((v, i) => Math.max(0, v - median(md.slice(Math.max(0, i - 6), i))));   // more change than the moment before
+    const dt = motion.length > 1 ? motion[1].t - motion[0].t : 1, mv = peaks(jump, dt, .3, .02).map(p => {
+      const at = Math.round(p.t / dt); let i = at; while (i > 0 && at - i < 4 && jump[i - 1] > jump[at] * .25) i--; return { t: motion[i].t, s: p.s, kind: 'movement' };   // back to where the burst starts
+    });
+    let au = [];
+    if (env) {
+      const L = Array.from(env, v => Math.log10(1 + v * 60)), on = L.map((v, i) => { let q = 0; for (let j = 3; j <= 8; j++) q += L[Math.max(0, i - j)]; return Math.max(0, v - q / 6); });
+      au = peaks(on, .01, .25, .16).map(p => {                                // walk back to where the sound starts
+        let i = Math.round(p.t * 100); const top = on[i]; while (i > 0 && on[i - 1] > top * .35 && p.t * 100 - i < 8) i--; return { t: i / 100, s: p.s, kind: 'sound' };
+      });
+    }
+    const all = []; const used = new Set();
+    for (const a of au) {
+      const m = mv.filter(q => !used.has(q) && Math.abs(q.t - a.t) < .22).sort((p, q) => Math.abs(p.t - a.t) - Math.abs(q.t - a.t))[0];
+      if (m) { used.add(m); all.push({ t: a.t, s: Math.min(1, .5 + (a.s + m.s) / 2), kind: 'both' }); } else all.push({ t: a.t, s: a.s * .75, kind: 'sound' });
+    }
+    for (const m of mv) if (!used.has(m)) all.push({ t: m.t, s: m.s * .75, kind: 'movement' });
+    all.sort((a, b) => b.s - a.s); const keep = [];
+    for (const p of all) if (p.s >= .22 && p.t < duration - .1 && keep.length < 12 && keep.every(q => Math.abs(q.t - p.t) >= .35)) keep.push(p);
+    return keep.sort((a, b) => a.t - b.t).map(p => {
+      const near = motion.filter(m => Math.abs(m.t - p.t) < .2).sort((a, b) => b.d - a.d)[0];
+      return { ...p, focus: near && near.d > .004 ? { x: clamp(near.x, .15, .85), y: clamp(near.y, .15, .85) } : { x: .5, y: .5 } };
+    });
+  }
+
+  /* Rough flash count in the style of the WCAG "three flashes" rule. frames: [{t, l: relative luminance per cell}] */
+  function countFlashes(frames) {
+    if (frames.length < 2) return 0;
+    const cells = frames[0].l.length, swings = [];
+    for (let c = 0; c < cells; c++) {
+      const list = []; let ext = frames[0].l[c], dir = 0;
+      for (const f of frames) {
+        const v = f.l[c], d = v - ext;
+        if (dir === 0 || Math.sign(d) !== dir) { if (Math.abs(d) >= .1 && Math.min(v, ext) < .8) { dir = Math.sign(d); list.push(f.t); ext = v; } } else ext = v;
+      }
+      swings.push(list);
+    }
+    let worst = 0;
+    for (const f of frames) {
+      const n = swings.map(l => l.filter(t => t >= f.t && t < f.t + 1).length >> 1).sort((a, b) => b - a);
+      worst = Math.max(worst, n[Math.floor(cells * .25)]);
+    }
+    return worst;
+  }
+  function cells(src) {
+    const c = mk(16, 10), x = ctxOf(c); x.drawImage(src, 0, 0, 16, 10); const d = x.getImageData(0, 0, 16, 10).data, l = [];
+    const L = v => (v /= 255) <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
+    for (let i = 0; i < d.length; i += 4) l.push(.2126 * L(d[i]) + .7152 * L(d[i + 1]) + .0722 * L(d[i + 2]));
+    return l;
+  }
+
+  return { FPS, RNG, mk, clamp, sstep, render, settle, sequence, envelope, findHits, countFlashes, cells };
+})();
+
+/* =====================================================================
+   2. DEMO SCENE: original artwork, drawn in code. 1280 x 720 units.
+   ===================================================================== */
+const Demo = (() => {
+  const { RNG, mk, clamp, sstep } = Engine, W = 1280, H = 720, CX = 640, CY = 318, GY = 560, DUR = 4.4, HITS = [.9, 2.45];
+  const mix = (a, b, t) => a + (b - a) * t;
+  let bg = null;
+  function backdrop() {
+    if (bg) return bg;
+    bg = mk(1600, 900); const c = bg.getContext('2d'), r = RNG(21); c.scale(1.25, 1.25);
+    let g = c.createLinearGradient(0, 0, 0, 560); g.addColorStop(0, '#1673cf'); g.addColorStop(.55, '#58b7ee'); g.addColorStop(1, '#d9f3f4'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const cloud = (x, y, w, h, n) => {
+      const b = []; for (let i = 0; i < n; i++) { const u = r(), e = 1 - Math.pow(Math.abs(u * 2 - 1), 1.7); b.push([x + (u - .5) * w, y - r() * h * e * .85, (.13 + r() * .13) * h * (.45 + e)]); }
+      b.sort((p, q) => p[1] - q[1]);
+      const all = (col, dx, dy, k) => { c.fillStyle = col; for (const [a, d, q] of b) { c.beginPath(); c.arc(a + dx * q, d + dy * q, q * k, 0, 7); c.fill(); } };
+      all('#8fc3e4', .1, .2, 1.03);
+      for (const [a, d, q] of b) {
+        c.fillStyle = '#c4e3f3'; c.beginPath(); c.arc(a, d, q, 0, 7); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(a - q * .14, d - q * .18, q * .84, 0, 7); c.fill();
+      }
+    };
+    cloud(190, 455, 560, 300, 44); cloud(1090, 470, 620, 360, 52); cloud(650, 520, 620, 110, 30);
+    c.fillStyle = '#ffffffb0'; for (let i = 0; i < 9; i++) { c.beginPath(); c.ellipse(300 + r() * 700, 60 + r() * 130, 60 + r() * 130, 2 + r() * 4, -.06, 0, 7); c.fill(); }
+    c.fillStyle = '#7fb0c9'; c.beginPath(); c.moveTo(0, 520); let x = 0; while (x < W) { x += 30 + r() * 70; c.lineTo(x, 470 + r() * 60); } c.lineTo(W, 620); c.lineTo(0, 620); c.fill();
+    g = c.createLinearGradient(0, 535, 0, 720); g.addColorStop(0, '#d8cdb8'); g.addColorStop(1, '#8b7a6c'); c.fillStyle = g;
+    c.beginPath(); c.moveTo(0, 548); for (x = 0; x <= W; x += 64) c.lineTo(x, 540 + r() * 12); c.lineTo(W, 720); c.lineTo(0, 720); c.fill();
+    c.strokeStyle = '#5b4d47'; c.lineCap = 'round';                                    // cracks running out from under the clash
+    for (let i = 0; i < 17; i++) {
+      let a = .06 + i / 16 * (Math.PI - .12), px = CX, py = GY; c.beginPath(); c.moveTo(px, py);
+      for (let j = 0; j < 7; j++) { a += (r() - .5) * .35; px += Math.cos(a) * (26 + j * 24); py += Math.max(.04, Math.sin(a)) * (7 + j * 6.5); c.lineTo(px, py); }
+      c.lineWidth = 1.5 + r() * 3; c.stroke();
+    }
+    return bg;
+  }
+
+  /* joints relative to the hip, facing right, y down; the ground is at y = 132 */
+  const J = {
+    dash: { ch: [88, -62], nk: [120, -84], hd: [150, -100], sF: [104, -60], eF: [96, 4], hF: [150, 22], sB: [92, -84], eB: [20, -108], hB: [-38, -62], kF: [96, 6], aF: [70, 96], tF: [108, 112], kB: [-62, 52], aB: [-162, 26], tB: [-186, 60] },
+    hit: { ch: [66, -98], nk: [90, -132], hd: [116, -158], sF: [92, -112], eF: [164, -122], hF: [236, -128], sB: [56, -112], eB: [-18, -128], hB: [-74, -84], kF: [104, 22], aF: [86, 116], tF: [128, 130], kB: [-84, 62], aB: [-186, 108], tB: [-158, 132] },
+    thrown: { ch: [-34, -92], nk: [-40, -128], hd: [-22, -158], sF: [-14, -112], eF: [52, -92], hF: [108, -128], sB: [-52, -104], eB: [-112, -76], hB: [-152, -122], kF: [70, 18], aF: [124, 104], tF: [160, 118], kB: [-40, 62], aB: [-96, 122], tB: [-64, 132] }
+  };
+  const BL = { hit: { eF: [130, -62], hF: [176, -84], eB: [96, -40], hB: [150, -62] }, dash: { eF: [60, -10], hF: [20, 18], eB: [10, -40], hB: [-22, 2] }, thrown: { eB: [-20, -40], hB: [62, -74], eF: [40, -60], hF: [92, -96] } };
+  function pose(a, b, t, blade) {
+    const o = {}, A = blade ? { ...J[a], ...BL[a] } : J[a], B = blade ? { ...J[b], ...BL[b] } : J[b];
+    for (const k in A) o[k] = [mix(A[k][0], B[k][0], t), mix(A[k][1], B[k][1], t)]; o.hp = [0, 0]; return o;
+  }
+  function limb(c, p, r1, q, r2) {
+    const a = Math.atan2(q[1] - p[1], q[0] - p[0]), d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, k = Math.acos(clamp((r1 - r2) / d, -1, 1));
+    c.beginPath(); c.arc(p[0], p[1], r1, a + k, a - k + Math.PI * 2); c.arc(q[0], q[1], r2, a - k, a + k); c.closePath(); c.fill();
+  }
+  const poly = (c, pts) => { c.beginPath(); pts.forEach(p => c.lineTo(p[0], p[1])); c.closePath(); c.fill(); };
+  function ribbon(c, from, len, w0, t, col, lift, ph) {
+    const up = [], dn = []; let x = from[0], y = from[1];
+    for (let i = 0; i <= 16; i++) {
+      const u = i / 16, a = Math.PI - lift + Math.sin(t * 11 - u * 5.5 + ph) * .5 * u, w = w0 * (1 - u * .35) * (u > .95 ? .35 : 1);
+      if (i) { x += Math.cos(a) * len / 16; y += Math.sin(a) * len / 16; } up.push([x + Math.sin(a) * w, y - Math.cos(a) * w]); dn.unshift([x - Math.sin(a) * w, y + Math.cos(a) * w]);
+    }
+    c.fillStyle = col; poly(c, up.concat(dn));
+  }
+  function body(c, P, who, t, wind) {
+    const A = who === 'a', dark = A ? '#14182a' : '#1b1430', mid = A ? '#232a47' : '#2b2149', skin = A ? '#2f375a' : '#3b2f60', hair = A ? '#0c0f1b' : '#0e0b1a';
+    // cloth behind
+    if (A) { ribbon(c, [P.nk[0] - 8, P.nk[1] + 10], 230 * wind, 13, t, '#c81f22', .25, 0); ribbon(c, [P.nk[0] - 8, P.nk[1] + 14], 175 * wind, 10, t, '#ef3b2f', -.02, 1.6); }
+    else { ribbon(c, [P.hd[0] - 20, P.hd[1] - 14], 190 * wind, 11, t, hair, .12, .7); }
+    // back limbs
+    c.fillStyle = A ? skin : mid; limb(c, P.sB, 18, P.eB, 13); limb(c, P.eB, 13, P.hB, A ? 10 : 15); c.fillStyle = skin; limb(c, P.hB, 12, [P.hB[0] + 5, P.hB[1] - 3], 11);
+    const leg = (k, a, tt, col) => {
+      c.fillStyle = col; limb(c, [0, 4], 31, P[k], 25); limb(c, P[k], 25, P[a], A ? 19 : 12);
+      if (A) { const d = Math.atan2(P[a][1] - P[k][1], P[a][0] - P[k][0]), n = [-Math.sin(d), Math.cos(d)], e = [P[a][0] - Math.cos(d) * 6, P[a][1] - Math.sin(d) * 6]; poly(c, [[P[k][0] + n[0] * 25, P[k][1] + n[1] * 25], [e[0] + n[0] * 30, e[1] + n[1] * 30], [e[0] - n[0] * 24, e[1] - n[1] * 24], [P[k][0] - n[0] * 25, P[k][1] - n[1] * 25]]); }
+      c.fillStyle = A ? '#0f1220' : '#171022'; limb(c, P[a], 12, P[tt], 8); limb(c, [P[a][0] * .75 + P[k][0] * .25, P[a][1] * .75 + P[k][1] * .25], 13, P[a], 12);
+    };
+    leg('kB', 'aB', 'tB', dark);
+    if (!A) {                                                                           // long split coat
+      for (const [l, lift, ph, col, w] of [[190, .42, .3, '#0e3a45', 26], [215, .1, 1.4, '#156070', 24], [165, -.3, 2.2, '#0e3a45', 22]]) ribbon(c, [-2, 0], l * (.55 + wind * .5), w, t * .9, col, lift, ph);
+    }
+    leg('kF', 'aF', 'tF', mid);
+    // torso
+    c.fillStyle = A ? '#1c2239' : '#15505c'; limb(c, [0, -4], 29, P.ch, 38); limb(c, P.ch, 38, [P.nk[0] - 8, P.nk[1] + 12], 20);
+    c.fillStyle = A ? '#c81f22' : '#0b2c35'; limb(c, [-8, -14], 21, [14, -8], 21);
+    // head
+    const [hx, hy] = P.hd; c.fillStyle = skin; limb(c, P.nk, 12, [hx - 6, hy + 8], 13); c.beginPath(); c.ellipse(hx, hy, 25, 28, .15, 0, 7); c.fill(); poly(c, [[hx + 2, hy + 27], [hx + 22, hy + 22], [hx + 26, hy + 2], [hx, hy]]);
+    c.fillStyle = hair; const sw = Math.sin(t * 13) * 3;
+    if (A) poly(c, [[hx + 25, hy - 4], [hx + 27, hy - 20], [hx + 12, hy - 33], [hx - 16, hy - 44], [hx - 62, hy - 62 + sw], [hx - 40, hy - 36], [hx - 98, hy - 40 + sw], [hx - 52, hy - 17], [hx - 104, hy - 6 - sw], [hx - 46, hy + 3], [hx - 74, hy + 24 + sw], [hx - 26, hy + 19], [hx - 14, hy + 24], [hx - 10, hy - 2], [hx + 4, hy - 14], [hx + 10, hy - 5]]);
+    else poly(c, [[hx + 25, hy - 2], [hx + 29, hy - 19], [hx + 13, hy - 33], [hx - 10, hy - 35], [hx - 30, hy - 21], [hx - 33, hy + 4], [hx - 26, hy + 30 + sw], [hx - 14, hy + 12], [hx - 8, hy - 6], [hx + 6, hy - 14], [hx + 9, hy + 4], [hx + 15, hy - 13]]);
+    c.fillStyle = A ? '#ffb43a' : '#6ff2ff'; poly(c, [[hx + 8, hy], [hx + 25, hy + 1], [hx + 23, hy + 7], [hx + 13, hy + 6]]);   // no faces, just a lit eye
+    // front arm
+    c.fillStyle = A ? skin : '#1b6c7c'; limb(c, P.sF, 20, P.eF, 15); limb(c, P.eF, 15, P.hF, A ? 13 : 15);
+    if (A) { c.fillStyle = '#c81f22'; limb(c, [mix(P.eF[0], P.hF[0], .35), mix(P.eF[1], P.hF[1], .35)], 17, [mix(P.eF[0], P.hF[0], .8), mix(P.eF[1], P.hF[1], .8)], 15); }
+    c.fillStyle = skin; limb(c, P.hF, A ? 18 : 13, [P.hF[0] + (A ? 7 : 3), P.hF[1]], A ? 16 : 12);
+  }
+  function blade(c, P, ang) {
+    const [x, y] = P.hF; c.save(); c.translate(x, y); c.rotate(ang);
+    c.fillStyle = '#22182f'; c.fillRect(-46, -6, 60, 12); c.fillStyle = '#6ff2ff'; poly(c, [[12, -20], [22, -16], [22, 16], [12, 20]]);
+    c.fillStyle = '#eef6fb'; poly(c, [[22, -10], [200, -20], [292, -4], [206, 13], [22, 10]]); c.fillStyle = '#8fb4cf'; poly(c, [[22, 2], [206, 4], [292, -4], [206, 13], [22, 10]]); c.restore();
+  }
+  const layer = mk(10, 10), rim = mk(10, 10);
+  function fighter(g, k, who, x, y, P, t, wind, glow, bladeAng) {
+    const S = 620, px = Math.max(1, Math.round(S * k * 1.02));
+    if (layer.width !== px) { layer.width = layer.height = rim.width = rim.height = px; }
+    const c = layer.getContext('2d'), r = rim.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, px, px); c.setTransform(k, 0, 0, k, 300 * k, 380 * k);
+    if (who === 'b') blade(c, P, bladeAng); body(c, P, who, t, wind);
+    r.globalCompositeOperation = 'copy'; r.drawImage(layer, 0, 0);                       // rim light: the shape minus itself nudged away from the light
+    r.globalCompositeOperation = 'destination-out'; r.drawImage(layer, -6 * k, 2.5 * k); r.globalCompositeOperation = 'source-in'; r.fillStyle = who === 'a' ? '#ffe9b8' : '#c9fbff'; r.fillRect(0, 0, px, px);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = .35 + .65 * glow; c.globalCompositeOperation = 'source-atop'; c.drawImage(rim, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    g.save(); g.translate(x, y); if (who === 'b') g.scale(-1, 1); g.drawImage(layer, -300, -380, px / k, px / k); g.restore();
+  }
+  function bolt(c, r, x, y, a, len, w, col) {
+    const p = [[x, y]]; let cx = x, cy = y; const n = 8; for (let i = 0; i < n; i++) { const b = a + (r() - .5) * 1.5; cx += Math.cos(b) * len / n; cy += Math.sin(b) * len / n; p.push([cx, cy]); }
+    for (const [cc, ww] of [[col, w * 2.4], ['#fff', w]]) { c.strokeStyle = cc; for (let i = 0; i < n; i++) { c.lineWidth = ww * (1 - i / n); c.beginPath(); c.moveTo(...p[i]); c.lineTo(...p[i + 1]); c.stroke(); } }
+  }
+  function rock(c, x, y, q, a, r) {
+    const n = 6, pts = []; for (let i = 0; i < n; i++) { const b = i / n * 6.283 + a, z = q * (.7 + r() * .5); pts.push([x + Math.cos(b) * z, y + Math.sin(b) * z * .85]); }
+    c.fillStyle = '#5b4d47'; poly(c, pts); c.fillStyle = '#b9a892'; poly(c, [pts[3], pts[4], pts[5], [x + q * .1, y + q * .1]]);
+  }
+  function dust(c, x, y, q, al) { c.globalAlpha = clamp(al); c.fillStyle = '#c9b69c'; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(x + (i - 2) * q * .7, y - Math.abs(2 - i) * -q * .12, q * (1 - Math.abs(2 - i) * .2), 0, 7); c.fill(); } c.fillStyle = '#f1e7d6'; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(x + (i - 2) * q * .7 - q * .1, y - Math.abs(2 - i) * -q * .12 - q * .2, q * .78 * (1 - Math.abs(2 - i) * .2), 0, 7); c.fill(); } c.globalAlpha = 1; }
+
+  function draw(g, w, h, t) {
+    t = ((t % DUR) + DUR) % DUR; const [h1, h2] = HITS, k = w / W, f = Math.floor(t * 24), r = RNG(900 + f), r0 = RNG(5);
+    g.save(); g.scale(w / W, h / H);
+    const push = t < h1 ? 0 : t < h2 ? (t - h1) / (h2 - h1) : Math.max(0, 1 - (t - h2) * 2), fly = t < h2 ? 0 : t - h2;
+    const z = 1.06 + (t < h1 ? sstep(0, h1, t) * .1 : t < h2 ? .1 + push * .14 : .24 - sstep(0, 1.3, fly) * .24), sh = push * 7 + (fly > 0 ? 16 * Math.exp(-fly * 5) : 0);
+    g.translate(CX + (r() - .5) * sh, CY + 70 + (r() - .5) * sh); g.scale(z, z); g.translate(-CX, -CY - 70);
+    g.drawImage(backdrop(), 0, 0, W, H);
+    const gone = sstep(1.35, 1.8, fly), run = clamp(t / h1), e = run * run * (.35 + .65 * run);
+    let A, B, ax, bx, ay = GY - 126, by = GY - 126, wind = 1, ba;
+    if (t < h1) { const q = sstep(.62, 1, run); A = pose('dash', 'hit', q); B = pose('dash', 'hit', q, true); ax = mix(40, CX - 262, e); bx = mix(W - 40, CX + 214, e); ay += Math.sin(t * 17) * 5; by += Math.cos(t * 17) * 5; ba = mix(2.75, -1.12, q); }
+    else if (t < h2) { const j = Math.sin(t * 70) * 2.2; A = pose('hit', 'hit', 0); B = pose('hit', 'hit', 0, true); ax = CX - 262 + j; bx = CX + 214 - j; ba = -1.12; }
+    else { const q = sstep(0, .22, fly), s = 1 - Math.exp(-fly * 2.6), up = Math.sin(clamp(fly / .62) * Math.PI) * 86; A = pose('hit', 'thrown', q); B = pose('hit', 'thrown', q, true); ax = CX - 262 - s * 200; bx = CX + 214 + s * 200; ay -= up; by -= up * .8; wind = 1 - .4 * sstep(.5, 1.2, fly); ba = mix(-1.12, -.55, q); }
+    const loop = gone > 0 ? 1 - gone : 1;
+    // shock rings and light behind the fighters
+    const glow = t < h1 ? sstep(.5, 1, run) * .5 : t < h2 ? .75 + push * .25 : Math.exp(-fly * 2.4);
+    if (t >= h1) {
+      const since = t < h2 ? t - h1 : fly, big = t < h2 ? 1 : 1.9;
+      for (let i = 0; i < 3; i++) { const u = since * (1.5 - i * .28) * big, al = clamp(1 - u * .9); if (al > 0) { g.globalAlpha = al; g.strokeStyle = i ? '#fff' : '#fff6cf'; g.lineWidth = 16 * al + 1; g.beginPath(); g.ellipse(CX, CY + (i === 2 ? 236 : 0), 60 + u * 520, (60 + u * 520) * (i === 2 ? .14 : .82), 0, 0, 7); g.stroke(); } }
+      g.globalAlpha = 1;
+    }
+    if (glow > .02) {
+      const q = g.createRadialGradient(CX, CY, 0, CX, CY, 430 * glow + 60); q.addColorStop(0, '#ffffff'); q.addColorStop(.22, '#fff4c4e0'); q.addColorStop(.5, '#ffd36a55'); q.addColorStop(1, '#ffd36a00');
+      g.globalAlpha = clamp(glow); g.fillStyle = q; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+    }
+    // rubble lifting while they push
+    for (let i = 0; i < 26; i++) {
+      const x = 90 + r0() * 1100, q = 5 + r0() * r0() * 26, sp = .4 + r0(), a = r0() * 6, side = Math.sign(x - CX); let y = GY + 40 + r0() * 90, xx = x;
+      if (t >= h1) { const u = Math.min(t, h2) - h1; y -= u * sp * 170; if (fly) { xx += side * fly * 620 * sp; y += fly * fly * 420 - fly * 120; } }
+      rock(g, xx, y, q, a + t * sp * 2 * side, RNG(i * 31 + 7));
+    }
+    fighter(g, k, 'b', bx, by, B, t, wind, glow, ba); fighter(g, k, 'a', ax, ay, A, t + .4, wind, glow);
+    // dust
+    if (t < h1) for (let i = 0; i < 5; i++) { const u = i / 5; dust(g, ax - 170 - u * 150, GY + 2, 26 - u * 10, (.95 - u) * run * 1.6); dust(g, bx + 170 + u * 150, GY + 2, 26 - u * 10, (.95 - u) * run * 1.6); }
+    else if (fly > .5) for (let i = 0; i < 4; i++) { const al = (1 - (fly - .5) * 1.1) * (1 - i * .2); dust(g, ax + 60 + i * 60, GY + 4, 30 - i * 4, al); dust(g, bx - 60 - i * 60, GY + 4, 30 - i * 4, al); }
+    // the clash itself
+    if (t >= h1 && glow > .06) {
+      const q = (t < h2 ? 40 + push * 34 : 112 * glow) * (.9 + r() * .25);
+      for (const [m, col] of [[1.9, '#ff9a1f'], [1.45, '#ffd84a'], [1, '#fff']]) { g.fillStyle = col; g.beginPath(); const rr = RNG(77 + (f >> 1)); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283, d = q * m * (i % 2 ? .34 : .6 + rr() * .75); g.lineTo(CX + Math.cos(a) * d, CY + Math.sin(a) * d); } g.closePath(); g.fill(); }
+      const br = RNG(300 + (f >> 1)); g.lineCap = 'round'; for (let i = 0; i < 4 + push * 6; i++) { const a = br() * 6.283; bolt(g, br, CX, CY, a, (170 + push * 260) * (.5 + br()), 3.4, Math.cos(a) < 0 ? '#ff8a14' : '#19c3ec'); }
+    }
+    if (loop < 1) { g.globalAlpha = 1 - loop; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(backdrop(), 0, 0, w, h); g.globalAlpha = 1; }
+    g.restore();
+  }
+  return { draw, duration: DUR, w: 1920, h: 1080, hits: HITS.map((t, i) => ({ t, kind: 'both', s: 1, focus: { x: .5, y: [.415, .43][i] } })) };
+})();
+</script>
+<script>
+'use strict';
+/* =====================================================================
+   3. SMALL FILE WRITERS: ZIP, and the missing length in recorded WebM.
+   ===================================================================== */
+const Files = (() => {
+  const T = new Uint32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n; });
+  const crc = b => { let c = ~0; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+  function zip(files) {                                    // [{name, data: Uint8Array}], stored without compression (PNGs already are)
+    const parts = [], dir = []; let at = 0;
+    for (const f of files) {
+      const n = new TextEncoder().encode(f.name), c = crc(f.data), h = new DataView(new ArrayBuffer(30)), e = new DataView(new ArrayBuffer(46));
+      const common = (v, o) => { v.setUint16(o, 20, true); v.setUint16(o + 2, 0x800, true); v.setUint16(o + 8, 0x21, true); v.setUint32(o + 10, c, true); v.setUint32(o + 14, f.data.length, true); v.setUint32(o + 18, f.data.length, true); v.setUint16(o + 22, n.length, true); };
+      h.setUint32(0, 0x04034b50, true); common(h, 4); e.setUint32(0, 0x02014b50, true); e.setUint16(4, 20, true); common(e, 6); e.setUint32(42, at, true);
+      parts.push(h.buffer, n, f.data); dir.push(e.buffer, n); at += 30 + n.length + f.data.length;
+    }
+    const size = dir.reduce((a, b) => a + b.byteLength, 0), z = new DataView(new ArrayBuffer(22));
+    z.setUint32(0, 0x06054b50, true); z.setUint16(8, files.length, true); z.setUint16(10, files.length, true); z.setUint32(12, size, true); z.setUint32(16, at, true);
+    return new Blob([...parts, ...dir, z.buffer], { type: 'application/zip' });
+  }
+  /* MediaRecorder leaves out the duration, so players show no length. Add it to the Info block. */
+  function webmDuration(b, ms) {
+    const head = Math.min(b.length - 4, 4096); let i = 0;
+    while (i < head && !(b[i] === 0x15 && b[i + 1] === 0x49 && b[i + 2] === 0xA9 && b[i + 3] === 0x66)) i++;
+    if (i >= head) return b;
+    const p = i + 4; let n = 1; while (n <= 8 && !(b[p] & (0x80 >> (n - 1)))) n++; if (n > 8) return b;
+    let size = b[p] & (0x7F >> (n - 1)); for (let j = 1; j < n; j++) size = size * 256 + b[p + j];
+    const start = p + n, end = start + size; if (end > b.length) return b;
+    for (let j = start; j < end - 1; j++) if (b[j] === 0x44 && b[j + 1] === 0x89) return b;
+    const add = new Uint8Array(11); add.set([0x44, 0x89, 0x88]); new DataView(add.buffer).setFloat64(3, ms);
+    const len = new Uint8Array(8); let v = size + 11; for (let j = 7; j > 0; j--) { len[j] = v & 255; v = Math.floor(v / 256); } len[0] = 1;
+    const out = new Uint8Array(b.length + 11 + 8 - n); let o = 0;
+    for (const part of [b.subarray(0, p), len, b.subarray(start, end), add, b.subarray(end)]) { out.set(part, o); o += part.length; }
+    return out;
+  }
+  function save(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+  return { zip, webmDuration, save };
+})();
+
+/* =====================================================================
+   4. THE PAGE
+   ===================================================================== */
+const App = (() => {
+  const { FPS, mk, clamp, render, settle, sequence } = Engine, $ = id => document.getElementById(id);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const NAMES = { full: 'Full hit', negative: 'Negative', ink: 'Ink', speed: 'Speed', burst: 'Burst', slash: 'Slash', flash: 'Flash', settle: 'Shake' };
+  const PALS = [['#e8261c', '#ffc21a'], ['#0a5bff', '#35e6ff'], ['#e6007a', '#ffe600'], ['#00a35c', '#d8ff3e'], ['#6a1fe0', '#ff8a1f']];
+  const PREVIEW = 960, SLOW = .44;                         // slow preview: seconds per drawing, about 2 a second
+  const S = { src: null, hits: [], sel: 0, style: 'full', scope: 'all', time: 0, playing: !calm, slow: true, sound: false, held: null, run: null, busy: false, motion: [], env: null };
+  const opt = { strength: .7, lines: .6, a: PALS[0][0], b: PALS[0][1], gentle: calm };
+  const view = $('view'), vx = view.getContext('2d');
+  let nextId = 1, cancelled = false;
+  const seedNow = () => (Math.random() * 4294967295) >>> 0;
+  const optFor = h => ({ ...opt, focus: h.focus });
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+
+  /* ----- hits ----- */
+  function makeHit(h) { const o = { id: nextId++, t: h.t, kind: h.kind || 'yours', focus: { ...(h.focus || { x: .5, y: .5 }) }, style: S.style, seed: h.seed ?? seedNow() }; plan(o); return o; }
+  function plan(h) { h.steps = sequence(h.style, h.seed, opt.gentle); h.frames = []; h.caps = h.caps || new Map(); }
+  const len = h => h.steps.frames / FPS;
+  const sorted = () => S.hits.slice().sort((a, b) => a.t - b.t);
+  const skipped = h => { if (!opt.gentle) return false; let last = -9; for (const q of sorted()) { const ok = q.t - last >= 1.2; if (q === h) return !ok; if (ok) last = q.t; } return false; };
+  const cur = () => S.hits[S.sel];
+  function activeAt(t, hits = S.hits) { let best = null; for (const h of hits) if (t >= h.t && t < h.t + len(h) && !skipped(h) && (!best || h.t > best.t)) best = h; return best; }
+  function stepAt(h, t) { const f = clamp(Math.floor((t - h.t) * FPS + 1e-4), 0, h.steps.frames - 1); let i = 0; while (i < h.steps.length - 1 && f >= h.steps[i + 1].at) i++; return i; }
+
+  /* ----- sources: demo, photo and video all answer the same three questions ----- */
+  function stillSource(kind, name, w, h, duration, paint) {
+    return { kind, name, w, h, duration, paint, grab: async (t, W, H) => { const c = mk(W, H); paint(c.getContext('2d'), W, H, t); return c; }, now(ctx, W, H) { paint(ctx, W, H, S.time); } };
+  }
+  function openVideo(url) {
+    return new Promise((ok, no) => {
+      const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+      v.onloadeddata = () => ok(v); v.onerror = () => no(new Error('This browser cannot play that video. MP4 (H.264) and WebM work best.'));
+    });
+  }
+  function seek(v, t) {
+    return new Promise(ok => {
+      const to = clamp(t, 0, Math.max(0, v.duration - .02)); if (Math.abs(v.currentTime - to) < 1e-4 && v.readyState >= 2) return ok();
+      const late = setTimeout(done, 3000); function done() { clearTimeout(late); v.removeEventListener('seeked', done); ok(); } v.addEventListener('seeked', done); v.currentTime = to;
+    });
+  }
+  async function videoSource(file) {
+    const url = URL.createObjectURL(file), el = await openVideo(url), seeker = await openVideo(url);
+    if (!isFinite(el.duration)) { await seek(el, 1e7).catch(() => 0); el.currentTime = 0; seeker.currentTime = 1e7; await pause(300); }
+    let line = Promise.resolve(); const w = el.videoWidth, h = el.videoHeight; if (!w) throw new Error('That file has no picture in it.');
+    const src = {
+      kind: 'video', name: file.name, w, h, duration: el.duration, el, url, file,
+      grab(t, W, H) { const job = line.then(async () => { await seek(seeker, t); const c = mk(W, H); c.getContext('2d').drawImage(seeker, 0, 0, W, H); return c; }); line = job.catch(() => 0); return job; },
+      /* Quick look: play the hidden, muted copy at double speed and hand over each frame. Much faster than seeking. */
+      skim(each) {
+        return new Promise((ok, no) => {
+          const v = seeker; if (!v.requestVideoFrameCallback || document.hidden) return ok(); let seen = performance.now();
+          const end = e => { clearInterval(watch); v.pause(); v.playbackRate = 1; e ? no(e) : ok(); }, watch = setInterval(() => { if (v.ended || performance.now() - seen > 1200) end(); }, 100);
+          const step = (_, m) => { if (v.paused && !v.ended) return; seen = performance.now(); try { each(m.mediaTime, v); } catch (e) { return end(e); } v.requestVideoFrameCallback(step); };
+          v.currentTime = 0; v.playbackRate = 2; v.requestVideoFrameCallback(step); v.play().catch(() => end());
+        });
+      },
+      now(ctx, W, H) { ctx.drawImage(el, 0, 0, W, H); }, close() { el.pause(); for (const v of [el, seeker]) { v.removeAttribute('src'); v.load(); } URL.revokeObjectURL(url); }
+    };
+    return src;
+  }
+  const fit = (w, h, max) => { const k = Math.min(1, max / Math.max(w, h)); return [Math.max(2, Math.round(w * k / 2) * 2), Math.max(2, Math.round(h * k / 2) * 2)]; };
+
+  /* ----- drawing the impact frames ahead of time, in the background ----- */
+  const capKey = (h, i) => Math.round((h.t + h.steps[i].at / FPS) * 1000);
+  async function frame(h, i) {
+    if (h.frames[i]) return h.frames[i];
+    const steps = h.steps, key = capKey(h, i), src = S.src; let cap = h.caps.get(key);
+    if (!cap) { cap = await src.grab(key / 1000, view.width, view.height); if (S.src !== src) return null; h.caps.set(key, cap); if (h.caps.size > 14) h.caps.delete(h.caps.keys().next().value); }
+    if (h.steps !== steps) return null;
+    return h.frames[i] = h.frames[i] || render(cap, steps[i], optFor(h), view.width, view.height);
+  }
+  let filling = false, again = false;
+  async function fill() {
+    if (filling) { again = true; return; } filling = true;
+    do {
+      again = false; const list = [cur(), ...sorted()].filter(Boolean);
+      out: for (const h of list) for (let i = 0; i < h.steps.length - 1; i++) {
+        if (h.frames[i]) continue; const f = await frame(h, i); if (h === cur() && f) paintCel(i); await pause(0); if (again) break out;
+      }
+      if (!again && tilesDirty) await tiles();
+    } while (again);
+    filling = false; flashCheck();
+  }
+  const refresh = () => { for (const h of S.hits) h.frames = []; tilesDirty = true; clearTimeout(refresh.t); refresh.t = setTimeout(() => { sheet(); fill(); }, 90); };
+
+  /* ----- the preview ----- */
+  function drawStep(ctx, W, H, h, i, p, frames = h.frames, now = S.src.now) {
+    const st = h.steps[i];
+    if (st.style === 'settle') settle(ctx, W, H, now, p, st.seed, optFor(h));
+    else if (frames[i]) ctx.drawImage(frames[i], 0, 0, W, H); else return false;
+    return true;
+  }
+  let last = 0;
+  function tick(ts) {
+    requestAnimationFrame(tick);
+    const dt = Math.min(.1, (ts - last) / 1000 || 0); last = ts; if (!S.src || S.busy) return;
+    const W = view.width, H = view.height, el = S.src.el; let label = '';
+    if (S.held) {
+      const h = S.held.h, i = S.held.i; if (!drawStep(vx, W, H, h, i, .12)) frame(h, i); label = NAMES[h.steps[i].style];
+    } else {
+      if (S.playing && !S.run) {
+        if (el) { if (el.ended || S.time >= S.src.duration - .03) { el.currentTime = 0; S.time = 0; } else S.time = el.currentTime; if (el.paused && !el.seeking) el.play().catch(() => 0); }
+        else S.time = (S.time + dt) % S.src.duration;
+      }
+      let h = S.run ? S.run.h : activeAt(S.time);
+      if (S.playing && S.slow && h && !S.run && S.done !== h) { S.run = { h, i: 0, at: 0 }; if (el) el.pause(); }
+      if (!h) S.done = null;
+      if (S.run) {
+        const r = S.run; h = r.h; const st = h.steps[r.i], ready = drawStep(vx, W, H, h, r.i, clamp(r.at / (st.hold / FPS)));
+        label = NAMES[st.style]; if (ready || r.i) r.at += dt; if (!ready) frame(h, r.i);
+        if (st.style === 'settle' || r.at >= SLOW) { r.i++; r.at = 0; if (r.i >= h.steps.length - 1) { S.done = h; S.run = null; S.time = h.t + h.steps[h.steps.length - 1].at / FPS; if (el) el.currentTime = S.time; } }
+      } else if (h) {
+        const i = stepAt(h, S.time), st = h.steps[i], p = clamp(((S.time - h.t) * FPS - st.at) / st.hold);
+        if (!drawStep(vx, W, H, h, i, p)) { S.src.now(vx, W, H); frame(h, i); } label = NAMES[st.style];
+      } else S.src.now(vx, W, H);
+    }
+    const tag = $('tag'); tag.hidden = !label; if (label && tag.textContent !== label) tag.textContent = label;
+    const shown = S.held ? S.held.h.t + S.held.h.steps[S.held.i].at / FPS : S.run ? S.run.h.t + S.run.h.steps[S.run.i].at / FPS : S.time;
+    $('head').style.left = clamp(shown / S.src.duration) * 100 + '%'; const tx = `${shown.toFixed(2)} / ${S.src.duration.toFixed(2)} s`; if ($('time').textContent !== tx) $('time').textContent = tx;
+    const on = S.held && S.held.h === cur() ? S.held.i : S.run && S.run.h === cur() ? S.run.i : -1;
+    if (on !== tick.on) { tick.on = on;[...$('sheet').children].forEach((c, i) => c.classList.toggle('on', i === on)); }
+  }
+  function goTo(t) { S.held = S.run = S.done = null; S.time = clamp(t, 0, S.src.duration - .01); if (S.src.el) S.src.el.currentTime = S.time; }
+  function setPlaying(on) {
+    if (on && S.held) goTo(Math.max(0, S.held.h.t - .3)); S.playing = on; if (!on && S.src && S.src.el) S.src.el.pause();
+    if (!on && S.run) { S.held = { h: S.run.h, i: S.run.i }; S.run = null; }
+    $('play').innerHTML = on ? '<svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>' : '<svg viewBox="0 0 20 20"><path d="M5 2l12 8-12 8z"/></svg>'; $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+  }
+  function hold(i) { const h = cur(); if (!h) return; setPlaying(false); S.run = null; S.held = { h, i: clamp(i, 0, h.steps.length - 1) }; if (S.src.el) S.src.el.currentTime = h.t + h.steps[S.held.i].at / FPS; }
+
+  /* ----- drawing by drawing ----- */
+  function sheet() {
+    const box = $('sheet'), h = cur(); box.textContent = ''; tick.on = -2; $('sheetT').textContent = h ? `Hit ${sorted().indexOf(h) + 1}, drawing by drawing` : 'No hits yet. Move the line and press Add hit here.'; if (!h) return;
+    const cw = 220, ch = clamp(Math.round(cw * view.height / view.width), 100, 260);
+    h.steps.forEach((st, i) => {
+      const b = document.createElement('button'), c = mk(cw, ch), dots = document.createElement('em'); b.className = 'cel'; b.append(c, NAMES[st.style]);
+      for (let k = 0; k < st.hold; k++) dots.append(document.createElement('i')); b.append(dots); b.setAttribute('aria-label', `${NAMES[st.style]}, ${st.hold} frame${st.hold > 1 ? 's' : ''}`); b.onclick = () => hold(i); box.append(b); if (h.frames[i]) paintCel(i);
+    });
+    S.src.grab(h.t + h.steps[h.steps.length - 1].at / FPS, cw * 2, ch * 2).then(g => { const last = box.lastElementChild; if (last && cur() === h) settle(last.firstChild.getContext('2d'), cw, ch, (x, W, H) => cover(x, g, W, H, .5, .5), .15, h.seed, optFor(h)); });
+  }
+  function cover(ctx, img, W, H, fx, fy) { const k = Math.max(W / img.width, H / img.height), w = W / k, h = H / k; ctx.drawImage(img, clamp(fx * img.width - w / 2, 0, img.width - w), clamp(fy * img.height - h / 2, 0, img.height - h), w, h, 0, 0, W, H); }
+  function paintCel(i) { const c = $('sheet').children[i], h = cur(); if (c && h && h.frames[i]) cover(c.firstChild.getContext('2d'), h.frames[i], c.firstChild.width, c.firstChild.height, h.focus.x, h.focus.y); }
+
+  /* ----- style buttons show the open picture in that style ----- */
+  let tilesDirty = true;
+  function buildTiles() {
+    for (const id of ['full', 'negative', 'ink', 'speed', 'burst', 'slash']) {
+      const b = document.createElement('button'), s = document.createElement('span'); b.className = 'sty'; b.dataset.id = id; s.textContent = NAMES[id]; b.append(mk(256, 192), s);
+      b.setAttribute('aria-pressed', id === S.style); b.onclick = () => setStyle(id); $('styles').append(b);
+    }
+  }
+  async function tiles() {
+    tilesDirty = false; const h = cur() || { t: 0, focus: { x: .5, y: .5 } }, [W, H] = fit(S.src.w, S.src.h, 460), g = await S.src.grab(h.t, W, H), o = { ...opt, focus: h.focus, s: .62 }, made = {};
+    for (const b of $('styles').children) {
+      const id = b.dataset.id, x = b.firstChild.getContext('2d'); if (id === 'full') continue;
+      made[id] = render(g, { style: id, seed: 41, flip: id === 'ink' }, o, W, H); cover(x, made[id], 256, 192, h.focus.x, h.focus.y); await pause(0); if (tilesDirty) return;
+    }
+    const x = $('styles').firstChild.firstChild.getContext('2d'), third = ['negative', 'burst', 'ink'];
+    third.forEach((id, i) => { x.save(); x.beginPath(); const l = i * 86 + 20, r = l + 86; x.moveTo(i ? l : -40, 0); x.lineTo(i < 2 ? r : 300, 0); x.lineTo(i < 2 ? r - 44 : 300, 192); x.lineTo(i ? l - 44 : -40, 192); x.clip(); cover(x, made[id], 256, 192, h.focus.x, h.focus.y); x.restore(); });
+    x.strokeStyle = '#fff'; x.lineWidth = 5; for (const l of [106, 192]) { x.beginPath(); x.moveTo(l + 2, -4); x.lineTo(l - 46, 196); x.stroke(); }
+  }
+  function setStyle(id) {
+    S.style = id; for (const b of $('styles').children) b.setAttribute('aria-pressed', b.dataset.id === id);
+    for (const h of S.scope === 'all' ? S.hits : [cur()].filter(Boolean)) { h.style = id; plan(h); } changed();
+  }
+  function reroll() { for (const h of S.scope === 'all' ? S.hits : [cur()].filter(Boolean)) { const was = h.steps.map(s => s.style + s.hold).join(); for (let i = 0; i < 8; i++) { h.seed = seedNow(); plan(h); if (h.steps.map(s => s.style + s.hold).join() !== was) break; } } changed(); }
+  /* After a change, show it at once: hold the same drawing if one was held, otherwise replay the hit. */
+  function changed() {
+    const h = cur(); if (S.held && h) S.held = { h, i: Math.min(S.held.i, h.steps.length - 2) }; else if (h && S.playing) goTo(Math.max(0, h.t - .12));
+    sheet(); fill(); marks();
+  }
+
+  /* ----- timeline ----- */
+  function marks() {
+    const box = $('marks'), list = sorted(); box.textContent = '';
+    list.forEach((h, n) => {
+      const b = document.createElement('button'); b.className = 'mark' + (h === cur() ? ' sel' : '') + (skipped(h) ? ' skip' : ''); b.dataset.n = n + 1; b.style.left = h.t / S.src.duration * 100 + '%';
+      const why = { both: 'sound and movement', sound: 'a sudden sound', movement: 'sudden movement', yours: 'added by you' }[h.kind];
+      b.setAttribute('aria-label', `Hit ${n + 1} at ${h.t.toFixed(2)} seconds, ${why}`); b.title = `${h.t.toFixed(2)} s, ${why}${skipped(h) ? '. Skipped in Gentle: too close to the hit before it' : ''}. Drag to move.`;
+      b.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); select(h); drag(e, h); }; b.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); select(h); move(h, h.t + d / FPS); $('marks').querySelector('.sel').focus(); } if (e.key === 'Enter') { e.preventDefault(); select(h); hold(0); } };
+      box.append(b);
+    });
+    $('del').disabled = !cur(); $('scope').hidden = S.hits.length < 2;
+  }
+  function select(h) { S.sel = S.hits.indexOf(h); if (S.scope === 'one') { S.style = h.style; for (const b of $('styles').children) b.setAttribute('aria-pressed', b.dataset.id === h.style); } tilesDirty = true; marks(); sheet(); fill(); }
+  function move(h, t) { h.t = clamp(t, 0, Math.max(0, S.src.duration - .05)); h.frames = []; tilesDirty = true; marks(); clearTimeout(move.t); move.t = setTimeout(() => { hold(0); sheet(); fill(); }, 60); }
+  const timeFrom = e => { const r = $('track').getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width) * S.src.duration; };
+  function drag(e, h) {
+    const x0 = e.clientX, t0 = h.t, w = $('track').getBoundingClientRect().width; let moved = false;
+    const mv = q => { if (Math.abs(q.clientX - x0) > 3) moved = true; if (moved) { h.t = clamp(t0 + (q.clientX - x0) / w * S.src.duration, 0, S.src.duration - .05); $('marks').querySelector('.sel').style.left = h.t / S.src.duration * 100 + '%'; goTo(h.t); if (S.playing) setPlaying(false); } };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (moved) move(h, h.t); else hold(0); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  }
+  function addHit(t) { const h = makeHit({ t: clamp(t, 0, S.src.duration - .05), focus: cur() ? cur().focus : { x: .5, y: .5 } }); S.hits.push(h); select(h); hold(0); return h; }
+  function delHit() { const h = cur(); if (!h) return; S.hits.splice(S.sel, 1); S.held = S.run = null; S.sel = Math.max(0, Math.min(S.sel, S.hits.length - 1)); marks(); sheet(); tilesDirty = true; fill(); }
+  function wave() {
+    const c = $('wave'), r = c.getBoundingClientRect(), k = devicePixelRatio || 1; if (!r.width) return; c.width = r.width * k; c.height = r.height * k; const x = c.getContext('2d'), W = c.width, H = c.height;
+    if (S.motion.length > 1) { const top = Math.max(.02, ...S.motion.map(m => m.d)); x.fillStyle = '#c3ced5'; const bw = W / S.motion.length; S.motion.forEach((m, i) => { const h = Math.pow(m.d / top, .7) * H * .92; x.fillRect(i * bw, H - h, Math.max(1, bw - 1), h); }); }
+    if (S.env) { const top = S.env.reduce((a, b) => Math.max(a, b), .01); x.fillStyle = '#1769c2'; const n = Math.floor(W / 2); for (let i = 0; i < n; i++) { let v = 0; for (let j = Math.floor(i / n * S.env.length); j < Math.ceil((i + 1) / n * S.env.length); j++) v = Math.max(v, S.env[j]); const h = Math.max(1, v / top * H * .8); x.fillRect(i * 2, H / 2 - h / 2, 1.4, h); } }
+    $('legend').innerHTML = S.src.kind === 'video' ? `<span><b style="background:#c3ced5"></b>Movement</span>${S.env ? '<span><b style="background:#1769c2"></b>Sound</span>' : '<span>No sound in this video</span>'}` : S.src.kind === 'image' ? '<span>A photo becomes a short clip</span>' : '<span><b style="background:#c3ced5"></b>Movement</span><span>Demo scene. Drag a numbered hit to move it.</span>';
+  }
+
+  function flashCheck() {
+    if (!S.src || S.hits.some(h => !skipped(h) && h.steps.some((s, i) => s.style !== 'settle' && !h.frames[i]))) return;
+    const seq = []; for (const h of sorted()) { if (skipped(h)) continue; const base = [...h.caps.values()][0]; if (!base) continue; const b = Engine.cells(base); seq.push({ t: h.t - .05, l: b }); h.steps.forEach((s, i) => seq.push({ t: h.t + s.at / FPS, l: s.style === 'settle' ? b : Engine.cells(h.frames[i]) })); }
+    S.flashes = Engine.countFlashes(seq);
+    $('flash').textContent = seq.length ? `Flash check: ${S.flashes} flash${S.flashes === 1 ? '' : 'es'} in the busiest second at full speed. Web guidelines allow up to 3. This is a rough estimate, not a safety test.` : '';
+  }
+
+  /* ----- opening files ----- */
+  function setSource(src, hits, extra = {}) {
+    if (S.src && S.src.close) S.src.close();
+    Object.assign(S, { src, motion: extra.motion || [], env: extra.env || null, held: null, run: null, done: null, time: 0, sel: 0 });
+    [view.width, view.height] = fit(src.w, src.h, PREVIEW); view.style.width = `min(100%, ${(src.w / src.h * 62).toFixed(1)}vh)`; S.hits = hits.map(makeHit); $('sound').hidden = !extra.env; S.sound = false; soundLabel();
+    $('scope').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === 'all')); S.scope = 'all'; tilesDirty = true; marks(); sheet(); wave(); fill();
+  }
+  function busy(text, p) { S.busy = text != null; $('busy').hidden = !S.busy; if (S.busy) { $('busyT').textContent = text; $('busyP').value = p || 0; } for (const id of ['clip', 'zip', 'png', 'open', 'reroll', 'add', 'del', 'play']) $(id).disabled = S.busy; if (!S.busy) $('del').disabled = !cur(); }
+  const say = t => { $('status').textContent = t; };
+  /* How much the picture changes from sample to sample, and where. */
+  async function measure(src, onStep) {
+    const GW = 64, GH = 36, n = clamp(Math.round(src.duration * 15), 2, 420), dt = src.duration / n, seen = [], motion = [], small = mk(GW, GH), sx2 = small.getContext('2d', { willReadFrequently: true });
+    const read = img => { sx2.drawImage(img, 0, 0, GW, GH); const d = sx2.getImageData(0, 0, GW, GH).data, g = new Float32Array(GW * GH); for (let j = 0; j < g.length; j++) g[j] = (d[j * 4] * .3 + d[j * 4 + 1] * .59 + d[j * 4 + 2] * .11) / 255; return g; };
+    if (src.skim) await src.skim((t, v) => { const e = seen[seen.length - 1]; if (!e || t - e.t > dt * .6) seen.push({ t, g: read(v) }); onStep(t / src.duration * .9); });
+    const quick = seen.slice(), far = t => quick.every(q => Math.abs(q.t - t) > dt * .55);
+    for (let i = 0; i < n; i++) if (far(i * dt)) { seen.push({ t: i * dt, g: read(await src.grab(i * dt + .001, GW, GH)) }); if (i % 6 === 0) onStep(i / n); }     // seek to whatever the quick pass missed
+    seen.sort((a, b) => a.t - b.t);
+    const change = seen.map((c, k) => {                      // change per moment, corrected for uneven gaps between frames
+      if (!k) return { d: 0, x: .5, y: .5 }; const p = seen[k - 1]; let sum = 0, sq = 1e-9, sx = 0, sy = 0;
+      for (let j = 0; j < c.g.length; j++) { const q = Math.abs(c.g[j] - p.g[j]), w = q * q; sum += q; sq += w; sx += w * (j % GW); sy += w * ((j / GW) | 0); }
+      return { d: sum / c.g.length * Math.min(1.5, dt / Math.max(dt * .3, c.t - p.t)), x: sx / sq / GW, y: sy / sq / GH };
+    });
+    for (let i = 0, k = 0; i < n; i++) { while (k < seen.length - 1 && seen[k].t < i * dt - dt * .25) k++; motion.push({ t: i * dt, ...change[k] }); }
+    return motion;
+  }
+  /* Sound pins a hit to 10 ms. Movement alone does not, so look again frame by frame around it. */
+  async function exact(src, t) {
+    const list = []; let prev = null; for (let i = -5; i <= 4; i++) { const at = t + i / 30; if (at < 0 || at > src.duration) continue; const c = await src.grab(at + .002, 64, 36), d = c.getContext('2d').getImageData(0, 0, 64, 36).data; let q = 0; if (prev) for (let j = 1; j < d.length; j += 4) q += Math.abs(d[j] - prev[j]); if (prev) list.push({ at, q }); prev = d; }
+    const top = Math.max(...list.map(l => l.q)), first = list.find(l => l.q > top * .35); return first ? Math.max(0, first.at) : t;
+  }
+  async function analyseVideo(src) {
+    let env = null;
+    try { const data = await src.file.arrayBuffer(), ac = new OfflineAudioContext(1, 1, 44100), buf = await ac.decodeAudioData(data); const n = buf.length, mix = new Float32Array(n); for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) mix[i] += d[i] / buf.numberOfChannels; } env = Engine.envelope(mix, buf.sampleRate); if (!env.some(v => v > .0005)) env = null; } catch { env = null; }
+    const motion = await measure(src, p => { if (cancelled) throw new Error('Cancelled'); busy('Looking for hits', p); });
+    return { env, motion };
+  }
+  async function openFile(file) {
+    if (!file || S.busy) return; say(''); cancelled = false;
+    try {
+      if (file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(file.name)) {
+        const url = URL.createObjectURL(file), im = new Image(); im.src = url; await im.decode().catch(() => { throw new Error('That picture could not be opened. Try a JPG or PNG.'); });
+        const w = im.naturalWidth, h = im.naturalHeight, [W, H] = fit(w, h, 3840), keep = mk(W, H); keep.getContext('2d').drawImage(im, 0, 0, W, H); URL.revokeObjectURL(url);
+        setSource(stillSource('image', file.name, W, H, 2.4, (x, a, b) => x.drawImage(keep, 0, 0, a, b)), [{ t: .6, kind: 'yours' }]); if (!calm) setPlaying(true);
+        say(`Opened ${file.name}. Click the picture where the hit lands.`);
+      } else {
+        busy('Opening video', 0); const src = await videoSource(file); const { env, motion } = await analyseVideo(src).catch(e => { src.close(); throw e; }), hits = Engine.findHits(motion, env, src.duration);
+        for (const h of hits.filter(q => q.kind === 'movement').slice(0, 6)) { busy('Lining hits up', .95); h.t = await exact(src, h.t); }
+        busy(null); setSource(src, hits, { env, motion }); if (!calm) setPlaying(true);
+        say(hits.length ? `Found ${hits.length} likely hit${hits.length > 1 ? 's' : ''}. Drag, add or delete them on the timeline.` : 'No clear hits found. Move the line and press Add hit here.');
+      }
+    } catch (e) { say(e.message === 'Cancelled' ? 'Cancelled.' : e.message || 'That file could not be opened.'); } finally { busy(null); }
+  }
+
+  /* ----- saving ----- */
+  const stem = () => 'impact-frames-' + (S.src.name || 'demo').replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '-').slice(0, 40);
+  const png = c => new Promise(ok => c.toBlob(ok, 'image/png'));
+  async function fullFrame(h, i, W, H) { const st = h.steps[i], g = await S.src.grab(h.t + st.at / FPS, W, H); if (st.style !== 'settle') return render(g, st, optFor(h), W, H); const c = mk(W, H); settle(c.getContext('2d'), W, H, (x, a, b) => x.drawImage(g, 0, 0, a, b), .12, st.seed, optFor(h)); return c; }
+  async function savePNG() {
+    const [W, H] = fit(S.src.w, S.src.h, 3840); setPlaying(false); let c, name = 'frame';
+    const h = S.held ? S.held.h : activeAt(S.time); if (h) { const i = S.held ? S.held.i : stepAt(h, S.time); c = await fullFrame(h, i, W, H); name = NAMES[h.steps[i].style].toLowerCase(); } else c = await S.src.grab(S.time, W, H);
+    Files.save(await png(c), `${stem()}-${name}.png`); say(`Saved a ${W} x ${H} PNG.`);
+  }
+  async function saveZIP() {
+    const list = sorted().filter(h => !skipped(h)); if (!list.length) return say('Add a hit first.'); const [W, H] = fit(S.src.w, S.src.h, 1920), files = [], notes = ['file, start in seconds, frames to hold at 24 fps']; cancelled = false; const total = list.reduce((a, h) => a + h.steps.length, 0);
+    try {
+      for (const [n, h] of list.entries()) for (let i = 0; i < h.steps.length; i++) {
+        if (cancelled) throw new Error('Cancelled.'); busy('Drawing at full size', files.length / total); const st = h.steps[i], name = `hit${String(n + 1).padStart(2, '0')}_${String(i + 1).padStart(2, '0')}_${st.style}_${st.hold}f.png`;
+        files.push({ name, data: new Uint8Array(await (await png(await fullFrame(h, i, W, H))).arrayBuffer()) }); notes.push(`${name}, ${(h.t + st.at / FPS).toFixed(3)}, ${st.hold}`); await pause(0);
+      }
+      files.push({ name: 'timing.csv', data: new TextEncoder().encode(notes.join('\r\n')) }); Files.save(Files.zip(files), stem() + '.zip'); say(`Saved ${files.length - 1} drawings, with a timing list.`);
+    } catch (e) { say(e.message); } finally { busy(null); }
+  }
+  const FORMATS = [['mp4', 'video/mp4;codecs=avc1.640028,mp4a.40.2'], ['webm', 'video/webm;codecs=vp9,opus'], ['webm', 'video/webm;codecs=vp8,opus'], ['webm', 'video/webm']];
+  function formats() { const ok = {}; if (window.MediaRecorder) for (const [k, m] of FORMATS) if (!ok[k] && MediaRecorder.isTypeSupported(m)) ok[k] = m; return ok; }
+  /* A timer in a worker keeps ticking when the tab is in the background. */
+  function ticker(fn, ms) { try { const u = URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${ms})`])), w = new Worker(u); w.onmessage = fn; return () => { w.terminate(); URL.revokeObjectURL(u); }; } catch { const t = setInterval(fn, ms); return () => clearInterval(t); } }
+  async function saveClip() {
+    const kind = $('fmt').value, mime = formats()[kind]; if (!mime) return say('This browser cannot record video. Save the drawings as a ZIP instead.');
+    const src = S.src, list = sorted().filter(h => !skipped(h)), count = list.reduce((a, h) => a + h.steps.length - 1, 0); let [W, H] = fit(src.w, src.h, 1920);
+    if (W * H * 4 * count > 9e8) [W, H] = fit(src.w, src.h, 1280); cancelled = false; setPlaying(false); let ac, stop = () => 0, v;
+    try {
+      const drawn = new Map(); let n = 0;                    // every impact frame is drawn before recording starts, so playback never waits
+      for (const h of list) { const fr = []; for (let i = 0; i < h.steps.length - 1; i++) { if (cancelled) throw new Error('Cancelled.'); busy('Drawing at full size', n++ / count * .5); fr[i] = await fullFrame(h, i, W, H); await pause(0); } drawn.set(h, fr); }
+      const c = mk(W, H), x = c.getContext('2d'); let t = 0, now = (q, a, b) => src.paint(q, a, b, t); const stream = c.captureStream(30); let sound = false;
+      if (src.el) {
+        v = await openVideo(src.url); now = (q, a, b) => q.drawImage(v, 0, 0, a, b);
+        if (S.env) { ac = new AudioContext(); await ac.resume(); v.muted = false; const out = ac.createMediaStreamDestination(); ac.createMediaElementSource(v).connect(out); stream.addTrack(out.stream.getAudioTracks()[0]); sound = true; }   // goes to the file only, never to the speakers
+      }
+      const draw = () => { const h = activeAt(t, list); if (h) { const i = stepAt(h, t), st = h.steps[i]; drawStep(x, W, H, h, i, clamp(((t - h.t) * FPS - st.at) / st.hold), drawn.get(h), now); } else now(x, W, H); }; draw();
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: clamp(W * H * 9, 4e6, 2.4e7), audioBitsPerSecond: 192000 }), bits = []; rec.ondataavailable = e => e.data.size && bits.push(e.data); const stopped = new Promise(ok => { rec.onstop = ok; });
+      if (v) await v.play(); rec.start(500); const t0 = performance.now(); let ms = 0;
+      await new Promise((ok, no) => { stop = ticker(() => { ms = performance.now() - t0; t = v ? v.currentTime : ms / 1000; if (cancelled) return no(new Error('Cancelled.')); if (v ? v.ended : t >= src.duration) return ok(); draw(); busy('Recording in real time', .5 + t / src.duration * .5); }, 1000 / 60); });
+      stop(); rec.stop(); await stopped; let data = new Uint8Array(await new Blob(bits).arrayBuffer()); if (kind === 'webm') data = Files.webmDuration(data, ms);
+      Files.save(new Blob([data], { type: 'video/' + kind }), `${stem()}.${kind}`); say(`Saved a ${W} x ${H} ${kind.toUpperCase()}, ${(ms / 1000).toFixed(1)} s${sound ? ', with its sound' : ''}.`);
+    } catch (e) { say(e.message || 'Recording failed.'); } finally { stop(); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } if (ac) ac.close(); busy(null); }
+  }
+
+  /* ----- wiring ----- */
+  function soundLabel() { $('sound').textContent = S.sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', S.sound); if (S.src && S.src.el) S.src.el.muted = !S.sound; }
+  function logo() {
+    const P = 'M0 0H4L5 1V3.600L4 4.600H1.700V7H0zM1.700 1.500V3.100H3.300V1.500z', G = {
+      I: [1.7, 'M0 0H1.700V7H0z'], M: [6.2, 'M0 7V0H1.900L3.100 3.200 4.300 0H6.200V7H4.600V3L3.500 5.600H2.700L1.600 3V7z'], P: [5, P], A: [5.8, 'M0 7L1.900 0H3.900L5.800 7H4.100L3.750 5.600H2.050L1.700 7zM2.400 4.200H3.400L2.900 2z'],
+      C: [4.8, 'M1 0H4.800V1.500H1.700V5.500H4.800V7H1L0 6V1z'], T: [5, 'M0 0H5V1.500H3.350V7H1.650V1.500H0z'], F: [4.6, 'M0 0H4.600V1.500H1.700V2.900H4.100V4.300H1.700V7H0z'], R: [5.2, 'M0 0H4L5 1V3.400L4.200 4.300 5.200 7H3.400L2.500 4.600H1.700V7H0zM1.700 1.500V3.100H3.300V1.500z'],
+      E: [4.6, 'M0 0H4.600V1.500H1.700V2.800H4.200V4.200H1.700V5.500H4.600V7H0z'], S: [5, 'M1 0H4.800V1.500H1.700V2.750H4L5 3.750V6L4 7H0V5.500H3.300V4.250H1L0 3.250V1z'] };
+    let x = 0, d = ''; for (const ch of 'IMPACT FRAMES') { if (ch === ' ') { x += 2.2; continue; } d += `<path transform="translate(${x.toFixed(2)} 0)" d="${G[ch][1]}"/>`; x += G[ch][0] + .62; }
+    const w = x + 1, g = `<g transform="translate(1.6 0) skewX(-13)" fill-rule="evenodd">${d}</g>`;      // one cut through the whole word, halves slid apart
+    $('logo').innerHTML = `<svg viewBox="-.6 -.5 ${w.toFixed(1)} 8" aria-hidden="true"><defs><clipPath id="u"><path d="M-9-9H99V2.100L-9 4.550z"/></clipPath><clipPath id="d"><path d="M-9 4.950L99 2.500V20H-9z"/></clipPath></defs><g clip-path="url(#u)"><g transform="translate(.7 0)">${g}</g></g><g clip-path="url(#d)"><g transform="translate(-.3 .1)">${g}</g></g></svg>`;
+  }
+  function init() {
+    logo(); buildTiles(); setPlaying(S.playing); $('gentle').checked = opt.gentle; const f = formats(); for (const k in f) $('fmt').add(new Option(k.toUpperCase(), k)); if (!$('fmt').options.length) { $('fmt').add(new Option('None', '')); }
+    const pals = $('pals'), colours = (a, b) => { opt.a = a; opt.b = b; $('colA').value = a; $('colB').value = b;[...pals.children].forEach((p, i) => p.setAttribute('aria-pressed', PALS[i][0] === a && PALS[i][1] === b)); };
+    PALS.forEach(([a, b], i) => { const p = document.createElement('button'); p.className = 'pal'; p.style.background = `linear-gradient(115deg,${a} 50%,${b} 50%)`; p.setAttribute('aria-label', `Colour pair ${i + 1}`); p.onclick = () => { colours(a, b); refresh(); }; pals.append(p); }); colours(...PALS[0]);
+    $('colA').oninput = $('colB').oninput = () => { colours($('colA').value, $('colB').value); refresh(); };
+    $('strength').oninput = e => { opt.strength = e.target.value / 100; refresh(); }; $('lines').oninput = e => { opt.lines = e.target.value / 100; refresh(); };
+    $('gentle').onchange = e => { opt.gentle = e.target.checked; S.hits.forEach(plan); tilesDirty = true; changed(); }; $('slow').onchange = e => { S.slow = e.target.checked; S.run = S.done = null; };
+    $('open').onclick = () => $('file').click(); $('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; }; $('cancel').onclick = () => { cancelled = true; };
+    $('play').onclick = () => setPlaying(!S.playing); $('sound').onclick = () => { S.sound = !S.sound; soundLabel(); }; $('reroll').onclick = reroll; $('add').onclick = () => addHit(S.held ? S.held.h.t + .5 : S.time); $('del').onclick = delHit;
+    $('png').onclick = savePNG; $('zip').onclick = saveZIP; $('clip').onclick = saveClip;
+    $('scope').onclick = e => { const v = e.target.dataset.v; if (!v) return; S.scope = v; $('scope').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); };
+    $('track').onpointerdown = e => { if (S.busy) return; const go = q => { setPlaying(false); goTo(timeFrom(q)); }; go(e); const up = () => { removeEventListener('pointermove', go); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); }; addEventListener('pointermove', go); addEventListener('pointerup', up); addEventListener('pointercancel', up); };
+    const aim = $('aim'), put = f => { const r = view.getBoundingClientRect(), s = $('stage').getBoundingClientRect(); aim.style.left = r.left - s.left + f.x * r.width + 'px'; aim.style.top = r.top - s.top + f.y * r.height + 'px'; aim.classList.add('on'); clearTimeout(put.t); put.t = setTimeout(() => aim.classList.remove('on'), 1300); };
+    view.onclick = e => { const h = S.held ? S.held.h : S.run ? S.run.h : cur(); if (!h || S.busy) return; const r = view.getBoundingClientRect(); h.focus = { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) }; if (h !== cur()) { S.sel = S.hits.indexOf(h); marks(); } h.frames = []; put(h.focus); if (!S.held && !S.run && S.playing) goTo(Math.max(0, h.t - .12)); refresh(); };
+    addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drag'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drag'); }); addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drag'); openFile(e.dataTransfer.files[0]); });
+    addEventListener('paste', e => { const f = [...e.clipboardData.files][0]; if (f) openFile(f); });
+    addEventListener('keydown', e => {
+      if (S.busy || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT)$/.test(e.target.tagName) && e.target.type !== 'checkbox') return; const tag = e.target.tagName;
+      if (e.code === 'Space' && tag !== 'BUTTON' && tag !== 'INPUT') { e.preventDefault(); setPlaying(!S.playing); } else if (e.key === 'r' || e.key === 'R') reroll(); else if (e.key === 'Delete' || e.key === 'Backspace') delHit();
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const d = e.key === 'ArrowRight' ? 1 : -1, n = cur() ? cur().steps.length : 1; hold(S.held ? (S.held.i + d + n) % n : 0); }
+    });
+    new ResizeObserver(() => S.src && wave()).observe($('track'));
+    const seeds = [26, 17]; setSource(stillSource('demo', 'demo', Demo.w, Demo.h, Demo.duration, Demo.draw), Demo.hits.map((h, i) => ({ ...h, seed: seeds[i] })));
+    const demo = S.src; measure(demo, () => 0).then(m => { if (S.src === demo) { S.motion = m; wave(); } });
+    S.time = .42; if (calm) hold(1); requestAnimationFrame(tick);
+  }
+  init();
+  return { state: S, options: opt, openFile, setStyle, reroll, hold, addHit, delHit, activeAt, stepAt, ready: () => !S.busy && !filling && !!S.src && S.hits.every(h => h.steps.every((s, i) => s.style === 'settle' || h.frames[i])) };
+})();
+</script>
+</body>
+</html>
